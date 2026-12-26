@@ -1,0 +1,2920 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>國小一到六年級｜抽籤點名與獎勵點數（Google 試算表雲端版）</title>
+  <!-- 載入 Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- 載入 Noto Sans TC 繁體中文字體 -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Noto Sans TC"', 'sans-serif'],
+          },
+          colors: {
+            cream: '#FFFDF7',
+            warm: '#FEF7E7',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Noto Sans TC', sans-serif;
+      background-color: #FFFDF7;
+      color: #1E293B;
+      -webkit-tap-highlight-color: transparent;
+    }
+    /* 自訂捲軸 */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #F1F5F9;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #CBD5E1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94A3B8;
+    }
+    /* 彈跳出現動畫 */
+    @keyframes popIn {
+      0% { transform: scale(0.86); opacity: 0; }
+      65% { transform: scale(1.04); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .animate-pop {
+      animation: popIn 0.32s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    }
+    /* 密碼錯誤震動動畫 */
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20%, 60% { transform: translateX(-8px); }
+      40%, 80% { transform: translateX(8px); }
+    }
+    .animate-shake {
+      animation: shake 0.38s ease-in-out;
+    }
+    /* 彩帶畫布 */
+    #confetti-canvas {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      pointer-events: none;
+      z-index: 9999;
+    }
+    /* 隱藏數字輸入框預設箭頭 */
+    input[type=number]::-webkit-inner-spin-button,
+    input[type=number]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- 彩帶慶祝畫布 -->
+  <canvas id="confetti-canvas"></canvas>
+
+  <!-- ==================== 系統登入鎖定畫面 ==================== -->
+  <div id="login-screen" class="fixed inset-0 z-50 flex items-center justify-center bg-gradient-to-br from-teal-600 via-emerald-600 to-amber-500 p-4">
+    <div id="login-card" class="bg-white/95 backdrop-blur-md rounded-3xl max-w-md w-full p-7 sm:p-8 shadow-2xl space-y-6 animate-pop border border-white/60">
+      <div class="text-center space-y-2">
+        <div class="w-16 h-16 mx-auto rounded-2xl bg-gradient-to-br from-teal-500 to-emerald-600 flex items-center justify-center text-4xl shadow-lg shadow-teal-500/25">
+          🎒
+        </div>
+        <h1 class="text-2xl font-black text-slate-800 tracking-tight pt-1">
+          國小抽籤點名＆獎勵點數
+        </h1>
+        <p class="text-sm font-medium text-slate-500">
+          Google 試算表雲端版｜請輸入老師專用密碼
+        </p>
+      </div>
+
+      <form id="login-form" class="space-y-4" novalidate>
+        <div class="space-y-1.5">
+          <label for="login-password" class="block text-sm font-bold text-slate-700">系統密碼</label>
+          <div class="relative">
+            <input
+              id="login-password"
+              type="password"
+              autocomplete="current-password"
+              placeholder="請輸入密碼"
+              class="w-full pl-4 pr-12 py-3.5 rounded-2xl border-2 border-slate-200 focus:border-teal-500 focus:ring-4 focus:ring-teal-100 outline-none font-bold text-slate-800 text-lg tracking-wider transition"
+            />
+            <button
+              type="button"
+              id="btn-toggle-password"
+              class="absolute right-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-xl hover:bg-slate-100 text-slate-500 flex items-center justify-center text-lg transition"
+              title="顯示／隱藏密碼"
+            >
+              👁️
+            </button>
+          </div>
+          <p id="login-error" class="hidden text-sm font-bold text-rose-600 flex items-center gap-1 pt-1">
+            <span>⚠️</span> 密碼錯誤，請重新輸入
+          </p>
+        </div>
+
+        <label class="inline-flex items-center gap-2.5 cursor-pointer select-none">
+          <input id="login-remember" type="checkbox" checked class="w-4 h-4 accent-teal-600 rounded cursor-pointer" />
+          <span class="text-sm font-bold text-slate-600">重新整理頁面時保持登入</span>
+        </label>
+
+        <button
+          type="submit"
+          id="btn-login-submit"
+          class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-700 hover:to-emerald-700 text-white font-black text-lg shadow-lg shadow-teal-600/25 transition active:scale-95"
+        >
+          🔓 進入系統
+        </button>
+      </form>
+
+      <div class="text-center text-xs text-slate-400 font-medium">
+        📊 支援 Google 試算表雲端同步，手機、平板、電腦跨載具共用
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 主系統容器（驗證通過前隱藏） ==================== -->
+  <div id="app-container" class="hidden min-h-screen flex-col">
+
+    <!-- 頂部導覽列 -->
+    <header class="bg-white/95 backdrop-blur-md border-b border-amber-200/80 sticky top-0 z-30 shadow-sm">
+      <div class="max-w-7xl mx-auto px-3 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+        <!-- 品牌標題（點擊返回年級選擇頁） -->
+        <div class="flex items-center gap-3">
+          <div id="header-brand" class="flex items-center gap-3 cursor-pointer group" title="返回年級選擇首頁">
+            <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-teal-500 to-emerald-600 flex items-center justify-center text-white text-2xl shadow-md shadow-teal-500/20 group-hover:scale-105 transition">
+              🎒
+            </div>
+            <div>
+              <h1 class="text-lg sm:text-xl font-black text-slate-800 tracking-tight leading-tight group-hover:text-teal-700 transition">
+                國小抽籤點名＆獎勵點數
+              </h1>
+              <div class="flex items-center gap-2 mt-0.5">
+                <button type="button" id="sync-status-badge" title="點擊開啟 Google 試算表雲端設定與同步" class="inline-flex items-center gap-1.5 text-xs font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 cursor-pointer hover:opacity-85 transition">
+                  <span id="sync-dot" class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
+                  <span id="sync-text">📊 連線 Google 試算表中...</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 右側功能按鈕列 -->
+        <div class="flex flex-wrap items-center gap-2">
+          <div id="workspace-header-actions" class="hidden flex-wrap items-center gap-2">
+            <button type="button" id="btn-back-home" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs sm:text-sm transition active:scale-95">
+              ← 選擇年級
+            </button>
+            <button type="button" id="btn-open-reward-settings" class="px-3 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold text-xs sm:text-sm transition active:scale-95">
+              ⚙️ 領獎設定
+            </button>
+            <button type="button" id="btn-open-reward-history" class="relative px-3 py-2 rounded-xl bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 font-bold text-xs sm:text-sm transition active:scale-95">
+              🏆 領獎紀錄
+              <span id="pending-reward-badge" class="hidden absolute -top-1.5 -right-1.5 min-w-[20px] h-5 px-1 rounded-full bg-rose-500 text-white text-[11px] font-black flex items-center justify-center shadow">0</span>
+            </button>
+          </div>
+          <button type="button" id="btn-open-sheets-modal" class="px-3 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-black text-xs sm:text-sm transition active:scale-95">
+            📊 試算表雲端
+          </button>
+          <button type="button" id="btn-lock-system" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-bold text-xs sm:text-sm shadow-sm transition active:scale-95">
+            🔒 鎖定
+          </button>
+        </div>
+      </div>
+
+      <!-- 一到六年級快速切換分頁列（進入年級後顯示） -->
+      <div id="grade-tabs-bar" class="hidden border-t border-amber-100 bg-warm/70">
+        <div id="grade-tabs" class="max-w-7xl mx-auto px-3 sm:px-6 py-2 flex items-center gap-2 overflow-x-auto">
+          <!-- 由 JS 動態產生 -->
+        </div>
+      </div>
+    </header>
+
+    <!-- 主要內容區 -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-5 sm:py-7 space-y-6">
+
+      <!-- 尚未綁定 Google 試算表時的友善提示橫幅 -->
+      <div id="sheets-setup-banner" class="hidden bg-emerald-50 border-2 border-emerald-200 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-emerald-500 text-white flex items-center justify-center text-xl shrink-0">📊</div>
+          <div class="text-sm">
+            <div class="font-black text-emerald-900">尚未連結 Google 試算表雲端資料庫（目前資料暫存於本機瀏覽器）</div>
+            <div class="text-xs font-medium text-emerald-700 mt-0.5">貼上您的 Google Apps Script 網址後，即可跨手機、平板、電腦同步，重新整理也絕不遺失！</div>
+          </div>
+        </div>
+        <button type="button" id="btn-banner-bind-sheets" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs sm:text-sm shadow-sm transition active:scale-95 shrink-0">
+          🔗 立即連結試算表
+        </button>
+      </div>
+
+      <!-- ==================== 畫面一：選擇年級首頁 ==================== -->
+      <section id="grade-home-view" class="space-y-6">
+        <div class="bg-gradient-to-r from-teal-600 via-emerald-600 to-teal-500 rounded-3xl p-6 sm:p-8 text-white shadow-xl shadow-teal-600/15">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div class="space-y-1.5">
+              <span class="inline-block px-3 py-1 rounded-full bg-white/20 text-xs font-black tracking-wider">一到六年級雲端教室</span>
+              <h2 class="text-2xl sm:text-3xl font-black tracking-tight">請選擇要進入的年級</h2>
+              <p class="text-sm sm:text-base text-teal-50 font-medium">點選下方年級卡片即可進入該年級進行抽籤點名、增刪學生名單與獎勵點數管理</p>
+            </div>
+            <div class="text-5xl sm:text-6xl select-none">🏫</div>
+          </div>
+        </div>
+
+        <div id="grade-home-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
+          <!-- 由 JS 動態產生一到六年級卡片 -->
+        </div>
+      </section>
+
+      <!-- ==================== 畫面二：年級班級操作區 ==================== -->
+      <div id="grade-workspace-view" class="hidden space-y-6">
+
+        <!-- 班級切換與管理列 -->
+        <section class="bg-white rounded-3xl p-4 shadow-sm border border-slate-200/80 flex flex-wrap items-center justify-between gap-3">
+          <div id="class-tabs-container" class="flex flex-wrap items-center gap-2">
+            <!-- 由 JS 動態產生班級分頁 -->
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" id="btn-add-class" class="px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-black text-xs sm:text-sm shadow-sm transition active:scale-95">
+              ＋ 新增班級
+            </button>
+            <button type="button" id="btn-rename-class" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs sm:text-sm transition active:scale-95">
+              ✏️ 更名
+            </button>
+            <button type="button" id="btn-delete-class" class="px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold text-xs sm:text-sm transition active:scale-95">
+              🗑️ 刪除班級
+            </button>
+          </div>
+        </section>
+
+        <!-- 該年級尚無班級時的引導畫面 -->
+        <section id="empty-grade-notice" class="hidden bg-white rounded-3xl p-10 text-center border-2 border-dashed border-amber-300 space-y-4">
+          <div class="text-5xl">✨</div>
+          <h3 id="empty-grade-title" class="text-xl sm:text-2xl font-black text-slate-800">尚未建立班級</h3>
+          <p class="text-sm text-slate-500">建立班級後即可開始匯入或新增學生名單，所有資料都會自動同步保存！</p>
+          <div class="flex flex-wrap items-center justify-center gap-3 pt-2">
+            <button type="button" id="btn-quick-create-default-class" class="px-5 py-3 rounded-2xl bg-teal-600 hover:bg-teal-700 text-white font-black text-sm sm:text-base shadow-md transition active:scale-95">
+              ＋ 立即建立預設班級
+            </button>
+            <button type="button" id="btn-empty-create-custom-class" class="px-5 py-3 rounded-2xl bg-amber-100 hover:bg-amber-200 text-amber-950 font-black text-sm sm:text-base transition active:scale-95">
+              ✏️ 自訂班級名稱
+            </button>
+          </div>
+        </section>
+
+        <!-- 班級核心內容（抽籤舞台＋學生名冊） -->
+        <div id="class-content-wrapper" class="space-y-6">
+
+          <!-- 抽籤點名舞台 -->
+          <section class="bg-gradient-to-br from-teal-600 via-emerald-600 to-teal-700 rounded-3xl p-5 sm:p-7 text-white shadow-xl shadow-teal-700/20">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+              <!-- 左側：抽籤控制面板 -->
+              <div class="lg:col-span-5 space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <h2 class="text-xl sm:text-2xl font-black flex items-center gap-2">
+                    <span>🎲</span> 幸運抽籤點名
+                  </h2>
+                  <span id="draw-remaining-badge" class="px-3 py-1 rounded-full bg-white/20 text-xs font-black">
+                    本輪剩餘 0 / 0 人
+                  </span>
+                </div>
+
+                <div class="bg-white/10 backdrop-blur-sm rounded-2xl p-3.5 space-y-3 border border-white/15">
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+                      <input id="toggle-no-repeat" type="checkbox" checked class="w-4 h-4 accent-amber-400 rounded cursor-pointer" />
+                      <span class="text-sm font-bold">不重複抽籤</span>
+                    </label>
+                    <button type="button" id="btn-toggle-sound" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/15 hover:bg-white/25 text-xs font-bold transition">
+                      <span id="sound-icon">🔊</span>
+                      <span id="sound-label">音效開啟</span>
+                    </button>
+                  </div>
+
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <span class="text-xs font-bold text-teal-100">單次抽取人數</span>
+                    <div class="flex items-center gap-1 bg-black/15 p-1 rounded-xl">
+                      <button type="button" data-draw-count="1" class="draw-count-btn px-3 py-1 rounded-lg text-sm font-black bg-amber-400 text-amber-950 shadow-sm transition">1 人</button>
+                      <button type="button" data-draw-count="2" class="draw-count-btn px-3 py-1 rounded-lg text-sm font-bold text-white hover:bg-white/15 transition">2 人</button>
+                      <button type="button" data-draw-count="3" class="draw-count-btn px-3 py-1 rounded-lg text-sm font-bold text-white hover:bg-white/15 transition">3 人</button>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="flex items-center gap-2.5">
+                  <button type="button" id="btn-start-draw" class="flex-1 py-3.5 px-5 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-400 hover:from-amber-300 hover:to-orange-300 text-amber-950 font-black text-lg shadow-lg shadow-amber-950/20 transition active:scale-95">
+                    🎯 開始抽籤！
+                  </button>
+                  <button type="button" id="btn-reset-round" class="py-3.5 px-4 rounded-2xl bg-white/15 hover:bg-white/25 text-white font-bold text-sm border border-white/20 transition active:scale-95" title="重置本輪已抽過紀錄">
+                    🔄 重新洗牌
+                  </button>
+                </div>
+              </div>
+
+              <!-- 右側：抽籤結果展示舞台 -->
+              <div class="lg:col-span-7">
+                <div id="draw-stage-content" class="min-h-[195px] rounded-2xl bg-black/15 border border-white/15 p-4 sm:p-5 flex items-center justify-center text-center">
+                  <!-- 由 JS 動態更新抽籤動畫與中獎卡片 -->
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- 學生名冊與獎勵點數管理區 -->
+          <section class="space-y-4">
+            <!-- 名冊工具列 -->
+            <div class="bg-white rounded-3xl p-4 sm:p-5 shadow-sm border border-slate-200/80 flex flex-wrap items-center justify-between gap-3">
+              <div class="space-y-1">
+                <div class="flex items-center gap-2">
+                  <h2 id="roster-title" class="text-xl font-black text-slate-800">學生名冊</h2>
+                  <span id="roster-count" class="px-2.5 py-0.5 rounded-full bg-teal-50 text-teal-700 text-xs font-black">0 人</span>
+                </div>
+                <p class="text-xs sm:text-sm font-bold text-slate-500">
+                  🎁 每累積滿 <span id="info-threshold" class="text-orange-600 font-black">10</span> 點跳出領獎通知（獎品：<span id="info-prize" class="text-amber-700">榮譽小禮物</span>）
+                </p>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-2">
+                <!-- ＋ / － 快速增刪學生名單按鈕組 -->
+                <div class="inline-flex rounded-xl overflow-hidden border border-slate-200 shadow-sm">
+                  <button type="button" id="btn-toggle-quick-add" class="inline-flex items-center gap-1.5 px-3.5 py-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-black text-sm transition active:scale-95">
+                    <span class="text-base leading-none">＋</span>
+                    <span>新增學生</span>
+                  </button>
+                  <button type="button" id="btn-toggle-delete-mode" class="inline-flex items-center gap-1.5 px-3.5 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 font-black text-sm border-l border-rose-200 transition active:scale-95">
+                    <span class="text-base leading-none">－</span>
+                    <span id="delete-mode-btn-text">刪減學生</span>
+                  </button>
+                </div>
+
+                <button type="button" id="btn-open-import" class="px-3.5 py-2 rounded-xl bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 font-bold text-xs sm:text-sm transition active:scale-95">
+                  📥 匯入名單
+                </button>
+                <button type="button" id="btn-all-plus-one" class="px-3.5 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-950 font-black text-xs sm:text-sm transition active:scale-95">
+                  🌟 全班 +1
+                </button>
+                <button type="button" id="btn-toggle-sort" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs sm:text-sm transition active:scale-95">
+                  ↕️ <span id="sort-label">座號排序</span>
+                </button>
+                <button type="button" id="btn-export-csv" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs sm:text-sm transition active:scale-95">
+                  📤 匯出 CSV
+                </button>
+              </div>
+            </div>
+
+            <!-- 內嵌：＋ 快速新增學生列 -->
+            <div id="quick-add-bar" class="hidden bg-emerald-50 border-2 border-emerald-300 rounded-2xl p-4 shadow-sm flex flex-wrap items-center gap-3 animate-pop">
+              <div class="flex items-center gap-2 text-emerald-800 font-black text-sm shrink-0">
+                <span class="w-7 h-7 rounded-lg bg-emerald-500 text-white flex items-center justify-center text-base">＋</span>
+                <span>快速新增學生</span>
+              </div>
+              <div class="flex flex-wrap items-center gap-2 flex-1 min-w-[220px]">
+                <input id="quick-add-seat" type="number" min="1" placeholder="座號" class="w-20 px-3 py-2 rounded-xl border border-emerald-300 bg-white focus:border-emerald-500 outline-none font-black text-center text-sm" />
+                <input id="quick-add-name" type="text" placeholder="輸入學生姓名，按 Enter 連續新增" class="flex-1 min-w-[160px] px-3.5 py-2 rounded-xl border border-emerald-300 bg-white focus:border-emerald-500 outline-none font-bold text-sm" />
+                <button type="button" id="btn-quick-add-submit" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-sm shadow-sm transition active:scale-95">
+                  ＋ 加入名單
+                </button>
+                <button type="button" id="btn-quick-add-close" class="w-9 h-9 rounded-xl bg-white hover:bg-emerald-100 text-emerald-700 font-bold text-sm border border-emerald-200 transition">
+                  ✕
+                </button>
+              </div>
+            </div>
+
+            <!-- 內嵌：－ 刪減學生模式提示列 -->
+            <div id="delete-mode-bar" class="hidden bg-rose-50 border-2 border-rose-300 rounded-2xl p-4 shadow-sm flex flex-wrap items-center justify-between gap-3 animate-pop">
+              <div class="flex items-center gap-2 text-rose-800 font-black text-sm">
+                <span class="w-7 h-7 rounded-lg bg-rose-500 text-white flex items-center justify-center text-base">－</span>
+                <span>刪減模式已開啟：點選學生卡片右上角的紅色「－」即可移除（誤刪可點右下角復原）</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <button type="button" id="btn-remove-last-student" class="px-3.5 py-1.5 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-800 font-black text-xs sm:text-sm transition active:scale-95">
+                  － 移除最後一位
+                </button>
+                <button type="button" id="btn-exit-delete-mode" class="px-3.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-black text-xs sm:text-sm transition active:scale-95">
+                  完成刪減
+                </button>
+              </div>
+            </div>
+
+            <!-- 學生卡片格狀清單 -->
+            <div id="student-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+              <!-- 由 JS 動態產生 -->
+            </div>
+
+            <!-- 尚無學生時的空狀態 -->
+            <div id="empty-students-notice" class="hidden bg-white rounded-3xl p-10 text-center border-2 border-dashed border-slate-200 space-y-4">
+              <div class="text-5xl">📋</div>
+              <h3 class="text-lg font-black text-slate-700">這個班級還沒有學生名單</h3>
+              <p class="text-sm text-slate-500">您可以直接按「＋ 新增學生」逐筆輸入，或點選「📥 匯入名單」從 Excel 一次貼上全班姓名！</p>
+              <div class="flex flex-wrap justify-center gap-3 pt-1">
+                <button type="button" id="btn-empty-add-student" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-sm transition active:scale-95">
+                  ＋ 快速新增學生
+                </button>
+                <button type="button" id="btn-empty-import-students" class="px-5 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-black text-sm transition active:scale-95">
+                  📥 批量匯入名單
+                </button>
+              </div>
+            </div>
+          </section>
+
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- ==================== 彈出視窗群組 ==================== -->
+
+  <!-- 1. 匯入學生名單視窗 -->
+  <div id="modal-import" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl space-y-4 animate-pop max-h-[90vh] flex flex-col">
+      <div class="flex items-center justify-between">
+        <h3 class="text-xl font-black text-slate-800">📥 批量匯入學生名單</h3>
+        <button type="button" class="modal-close w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center font-bold text-slate-500">✕</button>
+      </div>
+      <div class="space-y-3 overflow-y-auto pr-1">
+        <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
+          可直接從 <strong>Excel / Google 試算表</strong> 複製貼上（一行一位，支援「座號 姓名」或純「姓名」），或上傳 <code>.csv</code> / <code>.txt</code> 檔案：
+        </p>
+        <div class="flex items-center gap-2">
+          <label class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 font-bold text-xs sm:text-sm cursor-pointer transition">
+            <span>📂 選擇 CSV / TXT 檔案</span>
+            <input id="import-file" type="file" accept=".csv,.txt" class="hidden" />
+          </label>
+          <span id="import-file-name" class="text-xs text-slate-400 truncate"></span>
+        </div>
+        <textarea
+          id="import-textarea"
+          rows="7"
+          placeholder="範例格式（每行一位）：&#10;1 王小明&#10;2 陳小美&#10;3 林宇軒&#10;或直接貼上姓名：&#10;張語彤&#10;黃柏翰"
+          class="w-full p-3.5 rounded-2xl border-2 border-slate-200 focus:border-teal-500 outline-none text-sm font-medium resize-y"
+        ></textarea>
+        <div class="flex flex-wrap items-center gap-4 pt-1">
+          <label class="inline-flex items-center gap-2 cursor-pointer text-sm font-bold text-slate-700">
+            <input type="radio" name="import-mode" id="import-mode-append" value="append" checked class="accent-teal-600" />
+            <span>附加到現有名單後方</span>
+          </label>
+          <label class="inline-flex items-center gap-2 cursor-pointer text-sm font-bold text-rose-700">
+            <input type="radio" name="import-mode" id="import-mode-replace" value="replace" class="accent-rose-600" />
+            <span>覆蓋現有全班名單</span>
+          </label>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
+        <button type="button" class="modal-close px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm">取消</button>
+        <button type="button" id="btn-confirm-import" class="px-5 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-black text-sm shadow-sm transition active:scale-95">確認匯入</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. 編輯學生資料視窗 -->
+  <div id="modal-edit-student" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl space-y-4 animate-pop">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-black text-slate-800">✏️ 編輯學生資料</h3>
+        <button type="button" class="modal-close w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center font-bold text-slate-500">✕</button>
+      </div>
+      <input type="hidden" id="edit-student-id" />
+      <div class="space-y-3">
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">座號</label>
+          <input id="edit-student-seat" type="number" min="1" class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:border-teal-500 outline-none font-bold" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">姓名</label>
+          <input id="edit-student-name" type="text" class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:border-teal-500 outline-none font-bold" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">目前點數</label>
+          <input id="edit-student-points" type="number" class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:border-teal-500 outline-none font-bold" />
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button type="button" class="modal-close px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm">取消</button>
+        <button type="button" id="btn-confirm-edit-student" class="px-5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-black text-sm">儲存變更</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. 自訂加減點數視窗 -->
+  <div id="modal-custom-points" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl space-y-4 animate-pop">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-black text-slate-800">⭐ 自由加減點數</h3>
+        <button type="button" class="modal-close w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center font-bold text-slate-500">✕</button>
+      </div>
+      <div class="bg-amber-50 rounded-2xl p-3.5 text-center border border-amber-200">
+        <div id="custom-points-student-name" class="text-lg font-black text-slate-800">學生姓名</div>
+        <div class="text-xs font-bold text-amber-800 mt-0.5">目前點數：<span id="custom-points-current" class="text-base font-black">0</span> 點</div>
+      </div>
+      <div class="grid grid-cols-5 gap-1.5">
+        <button type="button" data-preset="-5" class="custom-preset-btn py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 font-black text-sm">-5</button>
+        <button type="button" data-preset="-2" class="custom-preset-btn py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 font-black text-sm">-2</button>
+        <button type="button" data-preset="3" class="custom-preset-btn py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-black text-sm">+3</button>
+        <button type="button" data-preset="5" class="custom-preset-btn py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-black text-sm">+5</button>
+        <button type="button" data-preset="10" class="custom-preset-btn py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 font-black text-sm">+10</button>
+      </div>
+      <div>
+        <label class="block text-xs font-bold text-slate-600 mb-1">輸入加減數值（正數為加點，負數為扣點）</label>
+        <input id="custom-points-delta" type="number" placeholder="例如：5 或 -3" class="w-full px-4 py-2.5 rounded-xl border-2 border-slate-200 focus:border-teal-500 outline-none font-black text-center text-lg" />
+      </div>
+      <div class="flex justify-end gap-2 pt-1">
+        <button type="button" class="modal-close px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm">取消</button>
+        <button type="button" id="btn-confirm-custom-points" class="px-5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-black text-sm">套用點數</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4. 領獎門檻設定視窗 -->
+  <div id="modal-reward-settings" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4 animate-pop">
+      <div class="flex items-center justify-between">
+        <h3 class="text-xl font-black text-slate-800">⚙️ 達標領獎設定</h3>
+        <button type="button" class="modal-close w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center font-bold text-slate-500">✕</button>
+      </div>
+      <div class="space-y-4">
+        <div>
+          <label class="block text-sm font-bold text-slate-700 mb-1">累積幾點時跳出領獎通知？</label>
+          <div class="flex items-center gap-2">
+            <input id="setting-threshold" type="number" min="1" value="10" class="w-28 px-4 py-2.5 rounded-xl border-2 border-slate-200 focus:border-amber-500 outline-none font-black text-center text-lg" />
+            <span class="font-bold text-slate-600">點</span>
+          </div>
+        </div>
+        <div>
+          <label class="block text-sm font-bold text-slate-700 mb-1">獎勵名稱</label>
+          <input id="setting-prize" type="text" placeholder="例如：榮譽小禮物、免寫作業券、貼紙一張" class="w-full px-4 py-2.5 rounded-xl border-2 border-slate-200 focus:border-amber-500 outline-none font-bold" />
+        </div>
+        <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+          <input id="setting-apply-all" type="checkbox" class="w-4 h-4 accent-amber-500 rounded" />
+          <span class="text-sm font-bold text-slate-600">同步套用到全校所有已建立的班級</span>
+        </label>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button type="button" class="modal-close px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm">取消</button>
+        <button type="button" id="btn-save-reward-settings" class="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-black text-sm shadow-sm">儲存設定</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 5. 達標領獎慶祝通知視窗 -->
+  <div id="modal-reward-notify" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-7 shadow-2xl space-y-5 text-center animate-pop border-4 border-amber-300">
+      <div class="w-20 h-20 mx-auto rounded-full bg-gradient-to-br from-amber-300 to-orange-400 flex items-center justify-center text-5xl shadow-lg">
+        🎉
+      </div>
+      <div class="space-y-1.5">
+        <span class="inline-block px-3 py-1 rounded-full bg-amber-100 text-amber-800 text-xs font-black">達標領獎通知</span>
+        <h3 class="text-2xl font-black text-slate-800">
+          恭喜 <span id="reward-notify-student" class="text-teal-700">同學</span>！
+        </h3>
+        <p class="text-sm font-bold text-slate-600">
+          目前累積已達 <span id="reward-notify-points" class="text-orange-600 text-lg font-black">10</span> 點！
+        </p>
+        <div class="mt-2 inline-block px-4 py-2 rounded-2xl bg-warm border border-amber-200 text-amber-900 font-black text-base">
+          🎁 可兌換：<span id="reward-notify-prize">榮譽小禮物</span>
+        </div>
+      </div>
+      <div class="space-y-2.5 pt-2">
+        <button type="button" id="btn-reward-deduct" class="w-full py-3 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white font-black text-base shadow-md transition active:scale-95">
+          🎁 <span id="btn-reward-deduct-label">立即領獎（扣除 10 點）</span>
+        </button>
+        <button type="button" id="btn-reward-keep" class="w-full py-2.5 rounded-2xl bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 font-black text-sm transition active:scale-95">
+          ✨ 登記領獎並保留累計點數
+        </button>
+        <button type="button" id="btn-reward-later" class="w-full py-2 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold text-sm transition">
+          ⏳ 稍後再領（卡片會保留領獎提示）
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 6. 領獎紀錄視窗 -->
+  <div id="modal-reward-history" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl space-y-4 animate-pop max-h-[85vh] flex flex-col">
+      <div class="flex items-center justify-between gap-2">
+        <h3 class="text-xl font-black text-slate-800">🏆 雲端領獎紀錄</h3>
+        <div class="flex items-center gap-2">
+          <button type="button" id="btn-clear-reward-history" class="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold text-xs transition active:scale-95">
+            🗑️ 清除紀錄
+          </button>
+          <button type="button" class="modal-close w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center font-bold text-slate-500">✕</button>
+        </div>
+      </div>
+      <div id="reward-history-list" class="flex-1 overflow-y-auto space-y-2.5 pr-1">
+        <!-- 由 JS 動態產生 -->
+      </div>
+    </div>
+  </div>
+
+  <!-- 7. 通用輸入／確認視窗 -->
+  <div id="modal-dialog" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl space-y-4 animate-pop">
+      <h3 id="dialog-title" class="text-lg font-black text-slate-800">確認</h3>
+      <p id="dialog-message" class="text-sm text-slate-600"></p>
+      <input id="dialog-input" type="text" class="hidden w-full px-4 py-2.5 rounded-xl border-2 border-slate-200 focus:border-teal-500 outline-none font-bold" />
+      <div class="flex justify-end gap-2 pt-2">
+        <button type="button" id="dialog-cancel" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm">取消</button>
+        <button type="button" id="dialog-confirm" class="px-5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-black text-sm">確定</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 8. Google 試算表雲端設定、同步控制與備份視窗 -->
+  <div id="modal-sheets-sync" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl space-y-4 animate-pop max-h-[90vh] flex flex-col">
+      <div class="flex items-center justify-between">
+        <h3 class="text-xl font-black text-slate-800">📊 Google 試算表雲端同步</h3>
+        <button type="button" class="modal-close w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center font-bold text-slate-500">✕</button>
+      </div>
+
+      <div class="space-y-4 overflow-y-auto pr-1">
+        <!-- 同步狀態面板 -->
+        <div class="rounded-2xl p-4 border-2 border-emerald-200 bg-emerald-50/60 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-bold text-slate-600">目前雲端連線狀態</span>
+            <span id="sheets-mode-pill" class="px-2.5 py-0.5 rounded-full text-xs font-black bg-amber-100 text-amber-800">尚未綁定</span>
+          </div>
+          <p id="sheets-status-detail" class="text-sm font-bold text-slate-700 leading-relaxed">
+            請貼上您的 Google Apps Script 部署網址以啟用雲端自動同步。
+          </p>
+          <p id="sheets-error-detail" class="hidden text-xs font-mono text-rose-600 bg-rose-50 p-2.5 rounded-xl border border-rose-200 break-all"></p>
+
+          <!-- 網址綁定輸入框 -->
+          <div class="space-y-1.5 pt-1">
+            <label for="input-gas-url" class="block text-xs font-black text-emerald-900">Google Apps Script 網頁應用程式網址</label>
+            <input
+              id="input-gas-url"
+              type="url"
+              placeholder="https://script.google.com/macros/s/....../exec"
+              class="w-full px-3.5 py-2.5 rounded-xl border-2 border-emerald-300 bg-white focus:border-teal-600 outline-none font-mono text-xs"
+            />
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2 pt-1">
+            <button type="button" id="btn-save-gas-url" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs shadow-sm transition active:scale-95">
+              🔗 儲存並連線同步
+            </button>
+            <button type="button" id="btn-sync-pull-now" class="px-3.5 py-2 rounded-xl bg-white hover:bg-emerald-100 text-emerald-800 border border-emerald-300 font-black text-xs transition active:scale-95">
+              🔄 從試算表重新讀取
+            </button>
+            <button type="button" id="btn-sync-push-now" class="px-3.5 py-2 rounded-xl bg-white hover:bg-teal-100 text-teal-800 border border-teal-300 font-black text-xs transition active:scale-95">
+              ☁️ 強制上傳至試算表
+            </button>
+            <button type="button" id="btn-clear-gas-url" class="px-3 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold text-xs transition">
+              恢復預設網址
+            </button>
+          </div>
+          <p class="text-[11px] text-emerald-800/80 leading-relaxed">
+            💡 連線成功後，系統每次加減點數或新增班級都會自動存進試算表，並每 15 秒自動同步其他載具的更新！
+          </p>
+        </div>
+
+        <!-- 完整資料備份與還原（JSON） -->
+        <div class="rounded-2xl p-4 border border-amber-200 bg-warm space-y-2.5">
+          <h4 class="text-sm font-black text-slate-800">💾 離線備份檔（.json）</h4>
+          <p class="text-xs text-slate-600 leading-relaxed">
+            可隨時下載所有年級、班級與點數的完整備份檔，或匯入還原。
+          </p>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" id="btn-backup-json" class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-black text-xs shadow-sm transition active:scale-95">
+              📤 下載完整備份 (.json)
+            </button>
+            <label class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-amber-100 text-amber-900 border border-amber-300 font-black text-xs cursor-pointer transition">
+              <span>📥 匯入備份檔還原</span>
+              <input id="input-restore-json" type="file" accept=".json" class="hidden" />
+            </label>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast 訊息提示容器 -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- ==================== 應用程式主腳本（Google 試算表雲端同步＋本機雙重備援） ==================== -->
+  <script>
+    // ==================== 【老師專屬設定區】 ====================
+    const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbzcLbcqKtO5logDA6-Eah1tpTu5BI5lseDcRozf63kwex4hDwQtIcq3mvHX8DHNIJZc/exec';
+    const APP_PASSWORD = 'lmps0309';
+
+    // ==================== 常數與儲存鍵名 ====================
+    const DB_NAME = 'elementary_reward_system_v2';
+    const DB_STORE = 'kv_store';
+    const LS_SNAPSHOT_KEY = 'elem_reward_snapshot_v2';
+    const LS_GAS_URL_KEY = 'elem_reward_gas_url_v2';
+    const LS_AUTH_KEY = 'elem_reward_auth_v2';
+
+    const GRADE_META = [
+      { grade: 1, label: '一年級', short: '一', emoji: '🌱', color: 'from-rose-400 to-pink-500', bg: 'bg-rose-50', border: 'border-rose-200', text: 'text-rose-700' },
+      { grade: 2, label: '二年級', short: '二', emoji: '🌼', color: 'from-orange-400 to-amber-500', bg: 'bg-orange-50', border: 'border-orange-200', text: 'text-orange-700' },
+      { grade: 3, label: '三年級', short: '三', emoji: '🍀', color: 'from-emerald-400 to-teal-500', bg: 'bg-emerald-50', border: 'border-emerald-200', text: 'text-emerald-700' },
+      { grade: 4, label: '四年級', short: '四', emoji: '🌊', color: 'from-sky-400 to-blue-500', bg: 'bg-sky-50', border: 'border-sky-200', text: 'text-sky-700' },
+      { grade: 5, label: '五年級', short: '五', emoji: '🪁', color: 'from-indigo-400 to-violet-500', bg: 'bg-indigo-50', border: 'border-indigo-200', text: 'text-indigo-700' },
+      { grade: 6, label: '六年級', short: '六', emoji: '🎓', color: 'from-amber-500 to-yellow-500', bg: 'bg-amber-50', border: 'border-amber-200', text: 'text-amber-800' },
+    ];
+
+    // ==================== 系統狀態 ====================
+    const state = {
+      isAuthenticated: false,
+      viewMode: 'home', // 'home' | 'workspace'
+      currentGrade: 1,
+      currentClassId: null,
+      classes: [],
+      rewardHistory: [],
+      updatedAt: 0,
+      initialized: false,
+      sortMode: 'seat', // 'seat' | 'points'
+      drawCount: 1,
+      noRepeat: true,
+      soundEnabled: true,
+      isDrawing: false,
+      lastDrawnIds: [],
+      deleteMode: false,
+      quickAddOpen: false,
+      customPointsStudentId: null,
+      rewardQueue: [],
+      activeRewardItem: null,
+      lastDeletedUndo: null,
+    };
+
+    let gasUrl = DEFAULT_GAS_URL.trim();
+    let lastSyncTime = 0;
+    let lastSyncError = '';
+    let syncStatusMode = 'connecting'; // 'synced' | 'syncing' | 'error' | 'unbound' | 'connecting'
+    let pushDebounceTimer = null;
+    let isPushing = false;
+    let needsAnotherPush = false;
+    let autoPollTimer = null;
+    let audioCtx = null;
+
+    // ==================== 工具函式 ====================
+    function generateId(prefix = 'id') {
+      return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function formatTime(ts) {
+      if (!ts) return '';
+      try {
+        return new Date(ts).toLocaleString('zh-TW', {
+          month: '2-digit',
+          day: '2-digit',
+          hour: '2-digit',
+          minute: '2-digit',
+          second: '2-digit',
+        });
+      } catch {
+        return '';
+      }
+    }
+
+    // ==================== 安全本機儲存層（IndexedDB + localStorage 備援） ====================
+    function openIdb() {
+      return new Promise((resolve) => {
+        try {
+          if (typeof indexedDB === 'undefined') {
+            resolve(null);
+            return;
+          }
+          const req = indexedDB.open(DB_NAME, 1);
+          req.onupgradeneeded = () => {
+            const db = req.result;
+            if (!db.objectStoreNames.contains(DB_STORE)) {
+              db.createObjectStore(DB_STORE);
+            }
+          };
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => resolve(null);
+        } catch {
+          resolve(null);
+        }
+      });
+    }
+
+    async function storageSet(key, lsKey, value) {
+      try {
+        localStorage.setItem(lsKey, JSON.stringify(value));
+      } catch {
+        // 忽略受限環境錯誤
+      }
+      const db = await openIdb();
+      if (!db) return;
+      await new Promise((resolve) => {
+        try {
+          const tx = db.transaction(DB_STORE, 'readwrite');
+          tx.objectStore(DB_STORE).put(value, key);
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => resolve();
+        } catch {
+          resolve();
+        }
+      });
+    }
+
+    async function storageGet(key, lsKey) {
+      const db = await openIdb();
+      if (db) {
+        const val = await new Promise((resolve) => {
+          try {
+            const tx = db.transaction(DB_STORE, 'readonly');
+            const req = tx.objectStore(DB_STORE).get(key);
+            req.onsuccess = () => resolve(req.result);
+            req.onerror = () => resolve(undefined);
+          } catch {
+            resolve(undefined);
+          }
+        });
+        if (val !== undefined && val !== null) return val;
+      }
+      try {
+        const raw = localStorage.getItem(lsKey);
+        if (raw) return JSON.parse(raw);
+      } catch {
+        // 忽略受限環境錯誤
+      }
+      return null;
+    }
+
+    async function storageDelete(key, lsKey) {
+      try {
+        localStorage.removeItem(lsKey);
+      } catch {
+        // 忽略
+      }
+      const db = await openIdb();
+      if (!db) return;
+      await new Promise((resolve) => {
+        try {
+          const tx = db.transaction(DB_STORE, 'readwrite');
+          tx.objectStore(DB_STORE).delete(key);
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => resolve();
+        } catch {
+          resolve();
+        }
+      });
+    }
+
+    async function saveLocalSnapshot() {
+      const snapshot = {
+        updatedAt: state.updatedAt,
+        initialized: state.initialized,
+        classes: state.classes,
+        rewardHistory: state.rewardHistory,
+      };
+      await storageSet('snapshot', LS_SNAPSHOT_KEY, snapshot);
+    }
+
+    async function loadLocalSnapshot() {
+      const snap = await storageGet('snapshot', LS_SNAPSHOT_KEY);
+      if (snap && Array.isArray(snap.classes)) {
+        state.classes = snap.classes;
+        state.rewardHistory = Array.isArray(snap.rewardHistory) ? snap.rewardHistory : [];
+        state.updatedAt = Number(snap.updatedAt) || 0;
+        state.initialized = Boolean(snap.initialized || state.classes.length > 0);
+        sortClassesAndHistory();
+        return true;
+      }
+      return false;
+    }
+
+    // ==================== 音效與慶祝彩帶 ====================
+    function getAudioCtx() {
+      if (!state.soundEnabled) return null;
+      try {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextClass) return null;
+        if (!audioCtx) {
+          audioCtx = new AudioContextClass();
+        }
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume().catch(() => {});
+        }
+        return audioCtx;
+      } catch {
+        return null;
+      }
+    }
+
+    function playTone(freq, duration = 0.08, type = 'sine', volume = 0.12, delay = 0) {
+      const ctx = getAudioCtx();
+      if (!ctx) return;
+      try {
+        const startTime = ctx.currentTime + delay;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, startTime);
+        gain.gain.setValueAtTime(0.001, startTime);
+        gain.gain.exponentialRampToValueAtTime(volume, startTime + 0.01);
+        gain.gain.exponentialRampToValueAtTime(0.001, startTime + duration);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(startTime);
+        osc.stop(startTime + duration + 0.02);
+      } catch {
+        // 忽略瀏覽器音效限制
+      }
+    }
+
+    function playTickSound() {
+      playTone(520 + Math.random() * 240, 0.045, 'triangle', 0.08);
+    }
+
+    function playWinSound() {
+      playTone(523.25, 0.12, 'triangle', 0.15, 0);
+      playTone(659.25, 0.12, 'triangle', 0.15, 0.1);
+      playTone(783.99, 0.18, 'triangle', 0.16, 0.2);
+      playTone(1046.5, 0.28, 'sine', 0.16, 0.32);
+    }
+
+    function playPointSound(delta) {
+      if (delta > 0) {
+        playTone(660, 0.08, 'sine', 0.12, 0);
+        playTone(880, 0.12, 'sine', 0.12, 0.07);
+      } else {
+        playTone(360, 0.1, 'sine', 0.1, 0);
+        playTone(280, 0.12, 'sine', 0.1, 0.08);
+      }
+    }
+
+    function playRewardFanfare() {
+      const notes = [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5];
+      const times = [0, 0.1, 0.2, 0.32, 0.48, 0.6];
+      notes.forEach((n, idx) => playTone(n, 0.22, 'triangle', 0.16, times[idx]));
+    }
+
+    function launchConfetti() {
+      const canvas = document.getElementById('confetti-canvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+
+      const colors = ['#F59E0B', '#10B981', '#EC4899', '#3B82F6', '#8B5CF6', '#EF4444', '#FBBF24'];
+      const particles = Array.from({ length: 110 }, () => ({
+        x: Math.random() * canvas.width,
+        y: Math.random() * canvas.height * 0.4 - canvas.height * 0.2,
+        w: 7 + Math.random() * 6,
+        h: 4 + Math.random() * 5,
+        vx: (Math.random() - 0.5) * 6,
+        vy: 2.5 + Math.random() * 5,
+        rot: Math.random() * Math.PI * 2,
+        vrot: (Math.random() - 0.5) * 0.2,
+        color: colors[Math.floor(Math.random() * colors.length)],
+        life: 1,
+      }));
+
+      let frames = 0;
+      function tick() {
+        frames++;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        let active = false;
+        for (const p of particles) {
+          p.x += p.vx;
+          p.y += p.vy;
+          p.vy += 0.08;
+          p.rot += p.vrot;
+          if (frames > 75) p.life -= 0.02;
+          if (p.life > 0 && p.y < canvas.height + 40) {
+            active = true;
+            ctx.save();
+            ctx.globalAlpha = Math.max(0, p.life);
+            ctx.translate(p.x, p.y);
+            ctx.rotate(p.rot);
+            ctx.fillStyle = p.color;
+            ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+            ctx.restore();
+          }
+        }
+        if (active && frames < 160) {
+          requestAnimationFrame(tick);
+        } else {
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+        }
+      }
+      requestAnimationFrame(tick);
+    }
+
+    // ==================== Toast 提示與對話框 ====================
+    function showToast(message, type = 'info', undoAction = null) {
+      const container = document.getElementById('toast-container');
+      if (!container) return;
+
+      const styles = {
+        success: 'bg-emerald-600 text-white',
+        error: 'bg-rose-600 text-white',
+        warning: 'bg-amber-500 text-white',
+        info: 'bg-slate-800 text-white',
+      };
+
+      const toast = document.createElement('div');
+      toast.className = `pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-2xl shadow-xl font-bold text-sm max-w-sm animate-pop ${styles[type] || styles.info}`;
+
+      const textSpan = document.createElement('span');
+      textSpan.className = 'leading-snug';
+      textSpan.textContent = message;
+      toast.appendChild(textSpan);
+
+      if (typeof undoAction === 'function') {
+        const undoBtn = document.createElement('button');
+        undoBtn.type = 'button';
+        undoBtn.className = 'px-2.5 py-1 rounded-lg bg-white/20 hover:bg-white/30 text-white font-black text-xs shrink-0 transition';
+        undoBtn.textContent = '↩️ 復原';
+        undoBtn.addEventListener('click', () => {
+          undoAction();
+          toast.remove();
+        });
+        toast.appendChild(undoBtn);
+      }
+
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.transition = 'opacity 0.25s ease';
+        toast.style.opacity = '0';
+        setTimeout(() => toast.remove(), 260);
+      }, undoAction ? 4500 : 2800);
+    }
+
+    function openDialog({ title, message = '', isPrompt = false, defaultValue = '', placeholder = '', confirmText = '確定', danger = false }) {
+      return new Promise((resolve) => {
+        const modal = document.getElementById('modal-dialog');
+        const titleEl = document.getElementById('dialog-title');
+        const msgEl = document.getElementById('dialog-message');
+        const inputEl = document.getElementById('dialog-input');
+        const btnCancel = document.getElementById('dialog-cancel');
+        const btnConfirm = document.getElementById('dialog-confirm');
+
+        titleEl.textContent = title;
+        msgEl.textContent = message;
+        msgEl.classList.toggle('hidden', !message);
+
+        if (isPrompt) {
+          inputEl.classList.remove('hidden');
+          inputEl.value = defaultValue;
+          inputEl.placeholder = placeholder;
+        } else {
+          inputEl.classList.add('hidden');
+        }
+
+        btnConfirm.textContent = confirmText;
+        btnConfirm.className = danger
+          ? 'px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-black text-sm transition'
+          : 'px-5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-black text-sm transition';
+
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+
+        if (isPrompt) {
+          setTimeout(() => {
+            inputEl.focus();
+            inputEl.select();
+          }, 50);
+        }
+
+        function cleanup(result) {
+          modal.classList.add('hidden');
+          modal.classList.remove('flex');
+          btnCancel.removeEventListener('click', onCancel);
+          btnConfirm.removeEventListener('click', onConfirm);
+          inputEl.removeEventListener('keydown', onKeyDown);
+          resolve(result);
+        }
+
+        function onCancel() {
+          cleanup(isPrompt ? null : false);
+        }
+
+        function onConfirm() {
+          if (isPrompt) {
+            cleanup(inputEl.value.trim());
+          } else {
+            cleanup(true);
+          }
+        }
+
+        function onKeyDown(e) {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            onConfirm();
+          } else if (e.key === 'Escape') {
+            onCancel();
+          }
+        }
+
+        btnCancel.addEventListener('click', onCancel);
+        btnConfirm.addEventListener('click', onConfirm);
+        inputEl.addEventListener('keydown', onKeyDown);
+      });
+    }
+
+    // ==================== 資料輔助與預設示範班級 ====================
+    function createDemoClass() {
+      const demoNames = ['王小明', '陳小美', '林宇軒', '張語彤', '黃柏翰', '李品妍'];
+      return {
+        id: generateId('cls'),
+        grade: 1,
+        name: '一甲',
+        rewardThreshold: 10,
+        rewardPrize: '榮譽小禮物',
+        drawnStudentIds: [],
+        students: demoNames.map((name, idx) => ({
+          id: generateId('stu'),
+          seat: idx + 1,
+          name,
+          points: 0,
+        })),
+      };
+    }
+
+    function sortClassesAndHistory() {
+      state.classes.sort((a, b) => {
+        if (Number(a.grade) !== Number(b.grade)) return Number(a.grade) - Number(b.grade);
+        return String(a.name || '').localeCompare(String(b.name || ''), 'zh-Hant-TW');
+      });
+      state.rewardHistory.sort((a, b) => (Number(b.timestamp) || 0) - (Number(a.timestamp) || 0));
+    }
+
+    function getClassesByGrade(grade) {
+      return state.classes.filter((c) => Number(c.grade) === Number(grade));
+    }
+
+    function getCurrentClass() {
+      if (!state.currentClassId) return null;
+      return state.classes.find((c) => c.id === state.currentClassId) || null;
+    }
+
+    function ensureValidCurrentClass() {
+      const gradeClasses = getClassesByGrade(state.currentGrade);
+      if (gradeClasses.length === 0) {
+        state.currentClassId = null;
+        return;
+      }
+      if (!gradeClasses.some((c) => c.id === state.currentClassId)) {
+        state.currentClassId = gradeClasses[0].id;
+        state.lastDrawnIds = [];
+      }
+    }
+
+    function getNextSeatNumber(cls) {
+      if (!cls || !cls.students || cls.students.length === 0) return 1;
+      const maxSeat = cls.students.reduce((max, s) => Math.max(max, Number(s.seat) || 0), 0);
+      return maxSeat + 1;
+    }
+
+    // ==================== Google 試算表雲端同步核心 ====================
+    function setSyncStatus(mode, text, errorMsg = '') {
+      syncStatusMode = mode;
+      lastSyncError = errorMsg;
+
+      const badge = document.getElementById('sync-status-badge');
+      const dot = document.getElementById('sync-dot');
+      const textEl = document.getElementById('sync-text');
+      const banner = document.getElementById('sheets-setup-banner');
+
+      if (badge && dot && textEl) {
+        textEl.textContent = text;
+        if (mode === 'synced') {
+          badge.className = 'inline-flex items-center gap-1.5 text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 cursor-pointer hover:opacity-85 transition';
+          dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+        } else if (mode === 'syncing' || mode === 'connecting') {
+          badge.className = 'inline-flex items-center gap-1.5 text-xs font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 cursor-pointer hover:opacity-85 transition';
+          dot.className = 'w-2 h-2 rounded-full bg-amber-500 animate-pulse';
+        } else if (mode === 'error') {
+          badge.className = 'inline-flex items-center gap-1.5 text-xs font-bold px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-800 cursor-pointer hover:opacity-85 transition';
+          dot.className = 'w-2 h-2 rounded-full bg-rose-500';
+        } else {
+          badge.className = 'inline-flex items-center gap-1.5 text-xs font-bold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 cursor-pointer hover:opacity-85 transition';
+          dot.className = 'w-2 h-2 rounded-full bg-slate-400';
+        }
+      }
+
+      if (banner) {
+        banner.classList.toggle('hidden', Boolean(gasUrl));
+      }
+
+      updateSheetsModalStatusUI();
+    }
+
+    function updateSheetsModalStatusUI() {
+      const pill = document.getElementById('sheets-mode-pill');
+      const detail = document.getElementById('sheets-status-detail');
+      const errEl = document.getElementById('sheets-error-detail');
+      if (!pill || !detail || !errEl) return;
+
+      if (!gasUrl) {
+        pill.className = 'px-2.5 py-0.5 rounded-full text-xs font-black bg-slate-200 text-slate-700';
+        pill.textContent = '尚未綁定（本機模式）';
+        detail.textContent = `目前資料暫存在本機瀏覽器（共 ${state.classes.length} 個班級）。請貼上您的 Google Apps Script 網址啟用跨載具雲端同步。`;
+        errEl.classList.add('hidden');
+        return;
+      }
+
+      if (syncStatusMode === 'synced') {
+        pill.className = 'px-2.5 py-0.5 rounded-full text-xs font-black bg-emerald-100 text-emerald-800';
+        pill.textContent = '✅ 試算表即時同步中';
+        detail.textContent = `已連線至您的 Google 試算表（共 ${state.classes.length} 個班級、${state.rewardHistory.length} 筆領獎紀錄）。最後同步時間：${formatTime(lastSyncTime) || '剛剛'}`;
+        errEl.classList.add('hidden');
+      } else if (syncStatusMode === 'syncing' || syncStatusMode === 'connecting') {
+        pill.className = 'px-2.5 py-0.5 rounded-full text-xs font-black bg-amber-100 text-amber-800';
+        pill.textContent = '⏳ 正在與試算表溝通...';
+        detail.textContent = '正在讀取或寫入您的 Google 試算表資料，請稍候。';
+        errEl.classList.add('hidden');
+      } else {
+        pill.className = 'px-2.5 py-0.5 rounded-full text-xs font-black bg-rose-100 text-rose-800';
+        pill.textContent = '⚠️ 雲端暫時無法連線（已本機保存）';
+        detail.textContent = '您的修改已安全儲存在本機瀏覽器中。請確認 Apps Script 部署權限已設為「所有人 (Anyone)」，或點下方重新同步。';
+        if (lastSyncError) {
+          errEl.textContent = `診斷訊息：${lastSyncError}`;
+          errEl.classList.remove('hidden');
+        } else {
+          errEl.classList.add('hidden');
+        }
+      }
+    }
+
+    async function pullFromGoogleSheets({ silent = false, forceOverwrite = false } = {}) {
+      if (!gasUrl) {
+        if (!state.initialized && state.classes.length === 0) {
+          state.classes = [createDemoClass()];
+          state.initialized = true;
+          state.updatedAt = Date.now();
+          ensureValidCurrentClass();
+          await saveLocalSnapshot();
+          renderAll();
+        }
+        setSyncStatus('unbound', `💾 本機已保存（${state.classes.length} 班）｜點此連結試算表`);
+        return false;
+      }
+
+      if (!silent) {
+        setSyncStatus('syncing', '📊 讀取 Google 試算表中...');
+      }
+
+      try {
+        const sep = gasUrl.includes('?') ? '&' : '?';
+        const url = `${gasUrl}${sep}action=load&pwd=${encodeURIComponent(APP_PASSWORD)}&_t=${Date.now()}`;
+        const resp = await fetch(url, { method: 'GET', cache: 'no-store', redirect: 'follow' });
+        if (!resp.ok) {
+          throw new Error(`HTTP 狀態碼 ${resp.status}`);
+        }
+        const json = await resp.json();
+        if (!json || json.ok === false) {
+          throw new Error((json && json.error) || '試算表回應異常');
+        }
+
+        if (json.empty || !json.data) {
+          // 試算表是全新空白：若本機尚無任何班級且未初始化，先建立一年級示範班級再上傳
+          if (!state.initialized && state.classes.length === 0) {
+            state.classes = [createDemoClass()];
+          }
+          state.initialized = true;
+          state.updatedAt = Date.now();
+          sortClassesAndHistory();
+          ensureValidCurrentClass();
+          await saveLocalSnapshot();
+          renderAll();
+
+          const pushed = await pushToGoogleSheetsNow({ silent: true });
+          if (pushed && !silent) {
+            showToast('📊 已初始化您的 Google 試算表並上傳資料！', 'success');
+          }
+          return pushed;
+        }
+
+        const remote = json.data;
+        const remoteUpdatedAt = Number(remote.updatedAt) || 0;
+
+        if (forceOverwrite || !state.initialized || remoteUpdatedAt > state.updatedAt) {
+          state.classes = Array.isArray(remote.classes) ? remote.classes : [];
+          state.rewardHistory = Array.isArray(remote.rewardHistory) ? remote.rewardHistory : [];
+          state.updatedAt = remoteUpdatedAt || Date.now();
+          state.initialized = true;
+          sortClassesAndHistory();
+          ensureValidCurrentClass();
+          await saveLocalSnapshot();
+          renderAll();
+        } else if (state.initialized && state.updatedAt > remoteUpdatedAt && !isPushing) {
+          await pushToGoogleSheetsNow({ silent: true });
+          return true;
+        }
+
+        lastSyncTime = Date.now();
+        setSyncStatus('synced', `📊 試算表已同步（${state.classes.length} 班）`);
+        return true;
+      } catch (err) {
+        // 若網路離線或受限，確保至少有本機資料可操作
+        if (!state.initialized && state.classes.length === 0) {
+          state.classes = [createDemoClass()];
+          state.initialized = true;
+          state.updatedAt = Date.now();
+          ensureValidCurrentClass();
+          await saveLocalSnapshot();
+          renderAll();
+        }
+        setSyncStatus('error', `💾 本機保存（試算表重試中）`, err.message || String(err));
+        if (!silent) {
+          showToast('暫時無法連線至 Google 試算表，已先使用本機保存資料', 'warning');
+        }
+        return false;
+      }
+    }
+
+    async function pushToGoogleSheetsNow({ silent = false } = {}) {
+      if (!gasUrl) {
+        setSyncStatus('unbound', `💾 本機已保存（${state.classes.length} 班）｜點此連結試算表`);
+        return false;
+      }
+
+      if (isPushing) {
+        needsAnotherPush = true;
+        return false;
+      }
+
+      isPushing = true;
+      setSyncStatus('syncing', '☁️ 同步至試算表中...');
+
+      try {
+        const payload = {
+          pwd: APP_PASSWORD,
+          updatedAt: state.updatedAt || Date.now(),
+          classes: state.classes,
+          rewardHistory: state.rewardHistory,
+        };
+
+        const resp = await fetch(gasUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          redirect: 'follow',
+          body: JSON.stringify(payload),
+        });
+
+        if (!resp.ok) {
+          throw new Error(`HTTP 狀態碼 ${resp.status}`);
+        }
+        const json = await resp.json();
+        if (!json || json.ok === false) {
+          throw new Error((json && json.error) || '寫入試算表失敗');
+        }
+
+        lastSyncTime = Date.now();
+        setSyncStatus('synced', `📊 試算表已同步（${state.classes.length} 班）`);
+        if (!silent) {
+          showToast('☁️ 已成功同步至 Google 試算表！', 'success');
+        }
+        return true;
+      } catch (err) {
+        setSyncStatus('error', `💾 本機保存（上傳失敗，點此檢視）`, err.message || String(err));
+        if (!silent) {
+          showToast('上傳至試算表失敗，資料已安全儲存在本機', 'error');
+        }
+        return false;
+      } finally {
+        isPushing = false;
+        if (needsAnotherPush) {
+          needsAnotherPush = false;
+          setTimeout(() => pushToGoogleSheetsNow({ silent: true }), 400);
+        }
+      }
+    }
+
+    async function commitChange({ immediateCloud = false } = {}) {
+      state.initialized = true;
+      state.updatedAt = Date.now();
+      sortClassesAndHistory();
+      await saveLocalSnapshot();
+
+      if (!gasUrl) {
+        setSyncStatus('unbound', `💾 本機已保存（${state.classes.length} 班）｜點此連結試算表`);
+        return;
+      }
+
+      if (pushDebounceTimer) {
+        clearTimeout(pushDebounceTimer);
+        pushDebounceTimer = null;
+      }
+
+      if (immediateCloud) {
+        await pushToGoogleSheetsNow({ silent: true });
+      } else {
+        setSyncStatus('syncing', '☁️ 準備同步至試算表...');
+        pushDebounceTimer = setTimeout(() => {
+          pushDebounceTimer = null;
+          pushToGoogleSheetsNow({ silent: true });
+        }, 650);
+      }
+    }
+
+    function startAutoPoll() {
+      if (autoPollTimer) clearInterval(autoPollTimer);
+      autoPollTimer = setInterval(() => {
+        if (state.isAuthenticated && gasUrl && !isPushing && !pushDebounceTimer && !state.isDrawing) {
+          pullFromGoogleSheets({ silent: true, forceOverwrite: false });
+        }
+      }, 15000);
+    }
+
+    // ==================== 畫面渲染函式 ====================
+    function renderAll() {
+      renderHeaderAndViewVisibility();
+      if (state.viewMode === 'home') {
+        renderGradeHome();
+      } else {
+        renderGradeTabs();
+        renderWorkspace();
+      }
+      updateSheetsModalStatusUI();
+    }
+
+    function renderHeaderAndViewVisibility() {
+      const homeView = document.getElementById('grade-home-view');
+      const workspaceView = document.getElementById('grade-workspace-view');
+      const workspaceActions = document.getElementById('workspace-header-actions');
+      const gradeTabsBar = document.getElementById('grade-tabs-bar');
+
+      const inWorkspace = state.viewMode === 'workspace';
+      homeView.classList.toggle('hidden', inWorkspace);
+      workspaceView.classList.toggle('hidden', !inWorkspace);
+      workspaceActions.classList.toggle('hidden', !inWorkspace);
+      workspaceActions.classList.toggle('flex', inWorkspace);
+      gradeTabsBar.classList.toggle('hidden', !inWorkspace);
+    }
+
+    function renderGradeHome() {
+      const grid = document.getElementById('grade-home-grid');
+      if (!grid) return;
+
+      grid.innerHTML = GRADE_META.map((meta) => {
+        const gradeClasses = getClassesByGrade(meta.grade);
+        const totalStudents = gradeClasses.reduce((sum, c) => sum + (c.students ? c.students.length : 0), 0);
+        const classNamesPreview = gradeClasses.length > 0
+          ? gradeClasses.map((c) => escapeHtml(c.name)).join('、')
+          : '尚未建立班級（點擊進入新增）';
+
+        return `
+          <button
+            type="button"
+            data-enter-grade="${meta.grade}"
+            class="group text-left bg-white rounded-3xl p-5 sm:p-6 border-2 ${meta.border} shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-200 flex flex-col justify-between gap-4"
+          >
+            <div class="flex items-start justify-between gap-3">
+              <div class="flex items-center gap-3.5">
+                <div class="w-14 h-14 rounded-2xl bg-gradient-to-br ${meta.color} text-white flex items-center justify-center text-3xl shadow-md group-hover:scale-110 transition">
+                  ${meta.emoji}
+                </div>
+                <div>
+                  <div class="text-xs font-black ${meta.text} tracking-wider">ELEMENTARY</div>
+                  <h3 class="text-2xl font-black text-slate-800">${meta.label}</h3>
+                </div>
+              </div>
+              <span class="w-9 h-9 rounded-full ${meta.bg} ${meta.text} flex items-center justify-center font-black text-lg group-hover:translate-x-1 transition">
+                →
+              </span>
+            </div>
+
+            <div class="space-y-2">
+              <div class="flex items-center gap-2 text-xs font-black">
+                <span class="px-2.5 py-1 rounded-full ${meta.bg} ${meta.text}">🏫 ${gradeClasses.length} 個班級</span>
+                <span class="px-2.5 py-1 rounded-full bg-slate-100 text-slate-700">👧 共 ${totalStudents} 位學生</span>
+              </div>
+              <p class="text-xs font-medium text-slate-500 truncate">
+                ${classNamesPreview}
+              </p>
+            </div>
+          </button>
+        `;
+      }).join('');
+
+      grid.querySelectorAll('[data-enter-grade]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const grade = Number(btn.getAttribute('data-enter-grade'));
+          enterGrade(grade);
+        });
+      });
+    }
+
+    function renderGradeTabs() {
+      const container = document.getElementById('grade-tabs');
+      if (!container) return;
+
+      container.innerHTML = GRADE_META.map((meta) => {
+        const isActive = meta.grade === state.currentGrade;
+        const count = getClassesByGrade(meta.grade).length;
+        return `
+          <button
+            type="button"
+            data-switch-grade="${meta.grade}"
+            class="shrink-0 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-sm font-black transition ${
+              isActive
+                ? 'bg-teal-600 text-white shadow-sm'
+                : 'bg-white hover:bg-amber-100 text-slate-700 border border-amber-200/70'
+            }"
+          >
+            <span>${meta.emoji}</span>
+            <span>${meta.label}</span>
+            <span class="text-[11px] px-1.5 py-0.5 rounded-full ${isActive ? 'bg-white/25 text-white' : 'bg-slate-100 text-slate-500'}">${count}</span>
+          </button>
+        `;
+      }).join('');
+
+      container.querySelectorAll('[data-switch-grade]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          enterGrade(Number(btn.getAttribute('data-switch-grade')));
+        });
+      });
+    }
+
+    function renderWorkspace() {
+      ensureValidCurrentClass();
+      const gradeClasses = getClassesByGrade(state.currentGrade);
+      const currentClass = getCurrentClass();
+      const meta = GRADE_META.find((g) => g.grade === state.currentGrade) || GRADE_META[0];
+
+      // 1. 班級切換按鈕列
+      const tabsContainer = document.getElementById('class-tabs-container');
+      if (gradeClasses.length === 0) {
+        tabsContainer.innerHTML = `<span class="text-sm font-bold text-slate-400 px-2">${meta.label} 目前尚無班級</span>`;
+      } else {
+        tabsContainer.innerHTML = gradeClasses.map((cls) => {
+          const isActive = cls.id === state.currentClassId;
+          return `
+            <button
+              type="button"
+              data-select-class="${cls.id}"
+              class="px-4 py-2 rounded-xl font-black text-sm transition ${
+                isActive
+                  ? 'bg-teal-600 text-white shadow-md shadow-teal-600/20'
+                  : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
+              }"
+            >
+              ${escapeHtml(cls.name)}
+              <span class="ml-1 text-xs opacity-80">(${cls.students ? cls.students.length : 0})</span>
+            </button>
+          `;
+        }).join('');
+
+        tabsContainer.querySelectorAll('[data-select-class]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.currentClassId = btn.getAttribute('data-select-class');
+            state.lastDrawnIds = [];
+            state.deleteMode = false;
+            renderWorkspace();
+          });
+        });
+      }
+
+      const btnRename = document.getElementById('btn-rename-class');
+      const btnDelete = document.getElementById('btn-delete-class');
+      const emptyNotice = document.getElementById('empty-grade-notice');
+      const contentWrapper = document.getElementById('class-content-wrapper');
+
+      if (!currentClass) {
+        btnRename.classList.add('hidden');
+        btnDelete.classList.add('hidden');
+        emptyNotice.classList.remove('hidden');
+        contentWrapper.classList.add('hidden');
+        document.getElementById('empty-grade-title').textContent = `${meta.label} 尚未建立班級`;
+        document.getElementById('btn-quick-create-default-class').textContent = `＋ 立即建立「${meta.short}甲」班級`;
+        updatePendingRewardBadge(null);
+        return;
+      }
+
+      btnRename.classList.remove('hidden');
+      btnDelete.classList.remove('hidden');
+      emptyNotice.classList.add('hidden');
+      contentWrapper.classList.remove('hidden');
+
+      renderDrawStageStatus();
+      renderRoster(currentClass);
+      updatePendingRewardBadge(currentClass);
+    }
+
+    function updatePendingRewardBadge(cls) {
+      const badge = document.getElementById('pending-reward-badge');
+      if (!badge) return;
+      if (!cls || !cls.students) {
+        badge.classList.add('hidden');
+        return;
+      }
+      const threshold = Number(cls.rewardThreshold) || 10;
+      const count = cls.students.filter((s) => (Number(s.points) || 0) >= threshold).length;
+      if (count > 0) {
+        badge.textContent = String(count);
+        badge.classList.remove('hidden');
+      } else {
+        badge.classList.add('hidden');
+      }
+    }
+
+    function renderDrawStageStatus() {
+      const cls = getCurrentClass();
+      const remainingBadge = document.getElementById('draw-remaining-badge');
+      const stageContent = document.getElementById('draw-stage-content');
+      if (!cls || !remainingBadge || !stageContent) return;
+
+      const students = cls.students || [];
+      const drawnSet = new Set(cls.drawnStudentIds || []);
+      const remainingStudents = state.noRepeat
+        ? students.filter((s) => !drawnSet.has(s.id))
+        : students;
+
+      if (state.noRepeat) {
+        remainingBadge.textContent = `本輪剩餘 ${remainingStudents.length} / ${students.length} 人`;
+      } else {
+        remainingBadge.textContent = `全班共 ${students.length} 人（可重複抽籤）`;
+      }
+
+      if (state.isDrawing) return;
+
+      // 顯示最近一次抽中的學生（含快捷加分按鈕）
+      const drawnWinners = state.lastDrawnIds
+        .map((id) => students.find((s) => s.id === id))
+        .filter(Boolean);
+
+      if (drawnWinners.length > 0) {
+        stageContent.innerHTML = `
+          <div class="w-full space-y-3">
+            <div class="text-xs font-black text-amber-200 tracking-wider">🎉 本次幸運抽中</div>
+            <div class="grid grid-cols-1 ${drawnWinners.length > 1 ? 'sm:grid-cols-' + Math.min(drawnWinners.length, 3) : ''} gap-3">
+              ${drawnWinners.map((stu) => `
+                <div class="bg-white text-slate-800 rounded-2xl p-4 shadow-lg animate-pop flex flex-col items-center justify-between gap-2.5">
+                  <div class="flex items-center gap-2">
+                    <span class="px-2 py-0.5 rounded-lg bg-teal-100 text-teal-800 text-xs font-black">${escapeHtml(stu.seat)} 號</span>
+                    <span class="text-xl sm:text-2xl font-black text-slate-900">${escapeHtml(stu.name)}</span>
+                  </div>
+                  <div class="text-xs font-bold text-amber-700">目前累積 <span class="text-base font-black text-orange-600">${Number(stu.points) || 0}</span> 點</div>
+                  <div class="flex flex-wrap items-center justify-center gap-1.5 pt-1">
+                    <button type="button" data-stage-pts="${stu.id}" data-delta="1" class="px-2.5 py-1 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-black text-xs shadow-sm transition active:scale-95">+1</button>
+                    <button type="button" data-stage-pts="${stu.id}" data-delta="2" class="px-2.5 py-1 rounded-xl bg-teal-500 hover:bg-teal-600 text-white font-black text-xs shadow-sm transition active:scale-95">+2</button>
+                    <button type="button" data-stage-pts="${stu.id}" data-delta="3" class="px-2.5 py-1 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-black text-xs shadow-sm transition active:scale-95">+3</button>
+                    <button type="button" data-stage-pts="${stu.id}" data-delta="-1" class="px-2.5 py-1 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-700 font-black text-xs transition active:scale-95">-1</button>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `;
+
+        stageContent.querySelectorAll('[data-stage-pts]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const stuId = btn.getAttribute('data-stage-pts');
+            const delta = Number(btn.getAttribute('data-delta'));
+            adjustStudentPoints(stuId, delta);
+          });
+        });
+        return;
+      }
+
+      // 沒有學生時
+      if (students.length === 0) {
+        stageContent.innerHTML = `
+          <div class="space-y-2 text-teal-100">
+            <div class="text-4xl">📋</div>
+            <div class="font-black text-base">請先在下方新增或匯入學生名單</div>
+            <div class="text-xs opacity-80">建立學生名單後即可開始幸運抽籤！</div>
+          </div>
+        `;
+        return;
+      }
+
+      // 不重複模式下已全數抽完
+      if (state.noRepeat && remainingStudents.length === 0) {
+        stageContent.innerHTML = `
+          <div class="space-y-3 text-white">
+            <div class="text-4xl">🎊</div>
+            <div class="font-black text-lg">本輪全班 ${students.length} 位同學都抽過囉！</div>
+            <button type="button" id="btn-stage-reshuffle" class="px-5 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-amber-950 font-black text-sm shadow-md transition active:scale-95">
+              🔄 立即重新洗牌開始新一輪
+            </button>
+          </div>
+        `;
+        const reshuffleBtn = document.getElementById('btn-stage-reshuffle');
+        if (reshuffleBtn) {
+          reshuffleBtn.addEventListener('click', resetDrawRound);
+        }
+        return;
+      }
+
+      // 待機狀態
+      stageContent.innerHTML = `
+        <div class="space-y-2 text-teal-50">
+          <div class="text-5xl">✨</div>
+          <div class="font-black text-lg">準備好抽出下一位幸運同學了嗎？</div>
+          <div class="text-xs text-teal-100/90">按下左側「🎯 開始抽籤！」即可啟動抽籤輪播</div>
+        </div>
+      `;
+    }
+
+    function renderRoster(cls) {
+      const students = cls.students || [];
+      const threshold = Number(cls.rewardThreshold) || 10;
+      const prize = cls.rewardPrize || '榮譽小禮物';
+      const drawnSet = new Set(cls.drawnStudentIds || []);
+
+      document.getElementById('roster-title').textContent = `${cls.name} 學生名冊`;
+      document.getElementById('roster-count').textContent = `${students.length} 人`;
+      document.getElementById('info-threshold').textContent = String(threshold);
+      document.getElementById('info-prize').textContent = prize;
+      document.getElementById('sort-label').textContent = state.sortMode === 'seat' ? '座號排序' : '點數高低';
+
+      // 快速新增列與刪減模式列
+      document.getElementById('quick-add-bar').classList.toggle('hidden', !state.quickAddOpen);
+      document.getElementById('delete-mode-bar').classList.toggle('hidden', !state.deleteMode);
+      const delBtn = document.getElementById('btn-toggle-delete-mode');
+      const delBtnText = document.getElementById('delete-mode-btn-text');
+      if (state.deleteMode) {
+        delBtn.className = 'inline-flex items-center gap-1.5 px-3.5 py-2 bg-rose-600 text-white font-black text-sm border-l border-rose-500 transition active:scale-95';
+        delBtnText.textContent = '結束刪減';
+      } else {
+        delBtn.className = 'inline-flex items-center gap-1.5 px-3.5 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 font-black text-sm border-l border-rose-200 transition active:scale-95';
+        delBtnText.textContent = '刪減學生';
+      }
+
+      const grid = document.getElementById('student-grid');
+      const emptyNotice = document.getElementById('empty-students-notice');
+
+      if (students.length === 0) {
+        grid.innerHTML = '';
+        emptyNotice.classList.remove('hidden');
+        return;
+      }
+
+      emptyNotice.classList.add('hidden');
+
+      const sorted = [...students].sort((a, b) => {
+        if (state.sortMode === 'points') {
+          const diff = (Number(b.points) || 0) - (Number(a.points) || 0);
+          if (diff !== 0) return diff;
+        }
+        return (Number(a.seat) || 0) - (Number(b.seat) || 0);
+      });
+
+      grid.innerHTML = sorted.map((stu) => {
+        const pts = Number(stu.points) || 0;
+        const canClaim = pts >= threshold;
+        const pct = Math.max(0, Math.min(100, Math.round((pts / threshold) * 100)));
+        const isDrawn = drawnSet.has(stu.id);
+        const isJustDrawn = state.lastDrawnIds.includes(stu.id);
+
+        return `
+          <div class="relative bg-white rounded-2xl p-4 border-2 transition-all duration-200 flex flex-col justify-between gap-3 ${
+            state.deleteMode
+              ? 'border-rose-300 bg-rose-50/30 shadow-sm'
+              : isJustDrawn
+                ? 'border-amber-400 ring-4 ring-amber-200/70 shadow-lg'
+                : canClaim
+                  ? 'border-orange-300 bg-amber-50/30 shadow-md'
+                  : 'border-slate-200/80 hover:border-teal-300 shadow-sm'
+          }">
+            <!-- 卡片頂部：座號、姓名、操作鈕 -->
+            <div class="flex items-start justify-between gap-2">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <span class="w-9 h-9 rounded-xl bg-teal-50 text-teal-800 font-black text-sm flex items-center justify-center shrink-0 border border-teal-100">
+                  ${escapeHtml(stu.seat)}
+                </span>
+                <div class="min-w-0">
+                  <div class="font-black text-slate-800 text-base truncate">${escapeHtml(stu.name)}</div>
+                  <div class="flex items-center gap-1.5 mt-0.5">
+                    ${isDrawn ? '<span class="text-[11px] font-bold px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-500">本輪已抽</span>' : '<span class="text-[11px] font-bold px-1.5 py-0.5 rounded-md bg-emerald-50 text-emerald-700">待抽中</span>'}
+                    ${canClaim ? '<span class="text-[11px] font-black px-1.5 py-0.5 rounded-md bg-amber-100 text-orange-700">✨ 已達標</span>' : ''}
+                  </div>
+                </div>
+              </div>
+
+              <div class="flex items-center gap-1 shrink-0">
+                ${state.deleteMode ? `
+                  <button type="button" data-delete-stu="${stu.id}" title="移除此學生" class="w-8 h-8 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-black text-lg flex items-center justify-center shadow transition active:scale-90">
+                    －
+                  </button>
+                ` : `
+                  <button type="button" data-edit-stu="${stu.id}" title="編輯學生資料" class="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs flex items-center justify-center transition">
+                    ✏️
+                  </button>
+                  <button type="button" data-delete-stu="${stu.id}" title="刪除此學生" class="w-7 h-7 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 font-black text-sm flex items-center justify-center transition">
+                    －
+                  </button>
+                `}
+              </div>
+            </div>
+
+            <!-- 點數與進度條 -->
+            <div class="space-y-1.5">
+              <div class="flex items-baseline justify-between">
+                <span class="text-xs font-bold text-slate-500">累積點數</span>
+                <div class="flex items-baseline gap-1">
+                  <span class="text-2xl font-black ${canClaim ? 'text-orange-600' : 'text-teal-700'}">${pts}</span>
+                  <span class="text-xs font-bold text-slate-400">/ ${threshold} 點</span>
+                </div>
+              </div>
+              <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                <div class="h-full rounded-full transition-all duration-300 ${canClaim ? 'bg-gradient-to-r from-amber-400 to-orange-500' : 'bg-gradient-to-r from-teal-400 to-emerald-500'}" style="width: ${pct}%"></div>
+              </div>
+            </div>
+
+            <!-- 底部：達標領獎鈕＋加減點數鈕 -->
+            <div class="space-y-2 pt-0.5">
+              ${canClaim ? `
+                <button type="button" data-claim-stu="${stu.id}" class="w-full py-1.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-500 hover:to-orange-600 text-white font-black text-xs shadow-sm transition active:scale-95">
+                  🎁 可領獎（點擊兌換）
+                </button>
+              ` : ''}
+              <div class="grid grid-cols-4 gap-1.5">
+                <button type="button" data-pts-stu="${stu.id}" data-delta="-1" class="py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 font-black text-sm transition active:scale-95">-1</button>
+                <button type="button" data-pts-stu="${stu.id}" data-delta="1" class="py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-black text-sm shadow-sm transition active:scale-95">+1</button>
+                <button type="button" data-pts-stu="${stu.id}" data-delta="2" class="py-1.5 rounded-xl bg-teal-500 hover:bg-teal-600 text-white font-black text-sm shadow-sm transition active:scale-95">+2</button>
+                <button type="button" data-custom-pts="${stu.id}" class="py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition active:scale-95">自訂</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      // 綁定卡片互動事件
+      grid.querySelectorAll('[data-pts-stu]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          adjustStudentPoints(btn.getAttribute('data-pts-stu'), Number(btn.getAttribute('data-delta')));
+        });
+      });
+
+      grid.querySelectorAll('[data-custom-pts]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          openCustomPointsModal(btn.getAttribute('data-custom-pts'));
+        });
+      });
+
+      grid.querySelectorAll('[data-edit-stu]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          openEditStudentModal(btn.getAttribute('data-edit-stu'));
+        });
+      });
+
+      grid.querySelectorAll('[data-delete-stu]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          deleteStudentById(btn.getAttribute('data-delete-stu'));
+        });
+      });
+
+      grid.querySelectorAll('[data-claim-stu]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const stuId = btn.getAttribute('data-claim-stu');
+          const stu = (cls.students || []).find((s) => s.id === stuId);
+          if (stu) {
+            queueRewardNotification(cls, stu);
+          }
+        });
+      });
+    }
+
+    // ==================== 導覽與班級操作 ====================
+    function enterGrade(grade) {
+      state.currentGrade = Number(grade);
+      state.viewMode = 'workspace';
+      state.deleteMode = false;
+      state.quickAddOpen = false;
+      state.lastDrawnIds = [];
+      ensureValidCurrentClass();
+      renderAll();
+    }
+
+    function backToHome() {
+      state.viewMode = 'home';
+      state.deleteMode = false;
+      state.quickAddOpen = false;
+      renderAll();
+    }
+
+    async function createNewClass(defaultName = '') {
+      const meta = GRADE_META.find((g) => g.grade === state.currentGrade) || GRADE_META[0];
+      let name = defaultName;
+      if (!name) {
+        const existingCount = getClassesByGrade(state.currentGrade).length;
+        const suggestedSuffixes = ['甲', '乙', '丙', '丁', '戊', '己'];
+        const suggested = `${meta.short}${suggestedSuffixes[existingCount] || (existingCount + 1) + '班'}`;
+        const input = await openDialog({
+          title: `新增 ${meta.label} 班級`,
+          message: '請輸入班級名稱（例如：一甲、302、快樂班）：',
+          isPrompt: true,
+          defaultValue: suggested,
+          placeholder: '請輸入班級名稱',
+          confirmText: '建立班級',
+        });
+        if (!input) return;
+        name = input;
+      }
+
+      const newCls = {
+        id: generateId('cls'),
+        grade: state.currentGrade,
+        name,
+        rewardThreshold: 10,
+        rewardPrize: '榮譽小禮物',
+        drawnStudentIds: [],
+        students: [],
+      };
+      state.classes.push(newCls);
+      state.currentClassId = newCls.id;
+      state.lastDrawnIds = [];
+      renderAll();
+      await commitChange({ immediateCloud: true });
+      showToast(`已建立班級「${name}」`, 'success');
+    }
+
+    async function renameCurrentClass() {
+      const cls = getCurrentClass();
+      if (!cls) return;
+      const newName = await openDialog({
+        title: '重新命名班級',
+        message: '請輸入新的班級名稱：',
+        isPrompt: true,
+        defaultValue: cls.name,
+        confirmText: '儲存名稱',
+      });
+      if (!newName || newName === cls.name) return;
+      cls.name = newName;
+      renderAll();
+      await commitChange({ immediateCloud: true });
+      showToast(`已更名為「${newName}」`, 'success');
+    }
+
+    async function deleteCurrentClass() {
+      const cls = getCurrentClass();
+      if (!cls) return;
+      const ok = await openDialog({
+        title: `刪除「${cls.name}」？`,
+        message: `確定要刪除「${cls.name}」及班上全部 ${(cls.students || []).length} 位學生的點數資料嗎？此操作會同步更新至雲端試算表。`,
+        confirmText: '確定刪除',
+        danger: true,
+      });
+      if (!ok) return;
+
+      const deletedName = cls.name;
+      state.classes = state.classes.filter((c) => c.id !== cls.id);
+      state.currentClassId = null;
+      state.lastDrawnIds = [];
+      ensureValidCurrentClass();
+      renderAll();
+      await commitChange({ immediateCloud: true });
+      showToast(`已刪除班級「${deletedName}」`, 'info');
+    }
+
+    // ==================== 學生增刪、編輯與匯入匯出 ====================
+    function openQuickAddBar() {
+      const cls = getCurrentClass();
+      if (!cls) return;
+      state.quickAddOpen = true;
+      state.deleteMode = false;
+      renderWorkspace();
+      const seatInput = document.getElementById('quick-add-seat');
+      const nameInput = document.getElementById('quick-add-name');
+      seatInput.value = String(getNextSeatNumber(cls));
+      nameInput.value = '';
+      setTimeout(() => nameInput.focus(), 40);
+    }
+
+    async function submitQuickAddStudent() {
+      const cls = getCurrentClass();
+      if (!cls) return;
+      const seatInput = document.getElementById('quick-add-seat');
+      const nameInput = document.getElementById('quick-add-name');
+      const name = nameInput.value.trim();
+      if (!name) {
+        showToast('請輸入學生姓名', 'warning');
+        nameInput.focus();
+        return;
+      }
+      const seat = Number(seatInput.value) || getNextSeatNumber(cls);
+      cls.students.push({
+        id: generateId('stu'),
+        seat,
+        name,
+        points: 0,
+      });
+
+      seatInput.value = String(getNextSeatNumber(cls));
+      nameInput.value = '';
+      renderWorkspace();
+      nameInput.focus();
+      await commitChange();
+      showToast(`已加入 ${seat} 號 ${name}`, 'success');
+    }
+
+    async function deleteStudentById(stuId) {
+      const cls = getCurrentClass();
+      if (!cls) return;
+      const idx = cls.students.findIndex((s) => s.id === stuId);
+      if (idx === -1) return;
+
+      const removed = cls.students[idx];
+      const wasDrawn = (cls.drawnStudentIds || []).includes(stuId);
+
+      cls.students.splice(idx, 1);
+      cls.drawnStudentIds = (cls.drawnStudentIds || []).filter((id) => id !== stuId);
+      state.lastDrawnIds = state.lastDrawnIds.filter((id) => id !== stuId);
+      renderWorkspace();
+      await commitChange();
+
+      showToast(`已移除 ${removed.seat} 號 ${removed.name}`, 'info', async () => {
+        cls.students.splice(Math.min(idx, cls.students.length), 0, removed);
+        if (wasDrawn && !cls.drawnStudentIds.includes(removed.id)) {
+          cls.drawnStudentIds.push(removed.id);
+        }
+        renderWorkspace();
+        await commitChange();
+        showToast(`已復原 ${removed.name}`, 'success');
+      });
+    }
+
+    async function removeLastStudent() {
+      const cls = getCurrentClass();
+      if (!cls || !cls.students || cls.students.length === 0) {
+        showToast('目前班級已沒有學生可移除', 'warning');
+        return;
+      }
+      const sorted = [...cls.students].sort((a, b) => (Number(a.seat) || 0) - (Number(b.seat) || 0));
+      const last = sorted[sorted.length - 1];
+      await deleteStudentById(last.id);
+    }
+
+    function openEditStudentModal(stuId) {
+      const cls = getCurrentClass();
+      if (!cls) return;
+      const stu = cls.students.find((s) => s.id === stuId);
+      if (!stu) return;
+
+      document.getElementById('edit-student-id').value = stu.id;
+      document.getElementById('edit-student-seat').value = String(stu.seat);
+      document.getElementById('edit-student-name').value = stu.name;
+      document.getElementById('edit-student-points').value = String(Number(stu.points) || 0);
+      openModal('modal-edit-student');
+    }
+
+    async function confirmEditStudent() {
+      const cls = getCurrentClass();
+      if (!cls) return;
+      const id = document.getElementById('edit-student-id').value;
+      const stu = cls.students.find((s) => s.id === id);
+      if (!stu) return;
+
+      const name = document.getElementById('edit-student-name').value.trim();
+      if (!name) {
+        showToast('學生姓名不能為空', 'warning');
+        return;
+      }
+      const prevPts = Number(stu.points) || 0;
+      stu.seat = Number(document.getElementById('edit-student-seat').value) || stu.seat;
+      stu.name = name;
+      stu.points = Number(document.getElementById('edit-student-points').value) || 0;
+
+      closeModal('modal-edit-student');
+      renderWorkspace();
+      await commitChange();
+      showToast(`已更新 ${stu.name} 的資料`, 'success');
+
+      checkThresholdCrossing(cls, stu, prevPts, stu.points);
+    }
+
+    function parseImportLines(text, startSeat) {
+      const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+      let nextSeat = startSeat;
+      const result = [];
+
+      for (const line of lines) {
+        // 忽略表頭行（例如「座號,姓名」）
+        if (/^(座號|編號|no\.?)[\s,\t]+(姓名|名字|學生)/i.test(line)) continue;
+
+        let seat = null;
+        let name = '';
+
+        // 支援「1 王小明」、「1,王小明」、「1\t王小明」、「1.王小明」、「1號 王小明」
+        const match = line.match(/^(\d+)\s*[號\.、,\t\s]+\s*(.+)$/);
+        if (match) {
+          seat = Number(match[1]);
+          name = match[2].split(/[,\t]/)[0].trim();
+        } else {
+          // 支援純姓名（或 CSV 單欄）
+          const parts = line.split(/[,\t]/).map((p) => p.trim()).filter(Boolean);
+          if (parts.length >= 2 && /^\d+$/.test(parts[0])) {
+            seat = Number(parts[0]);
+            name = parts[1];
+          } else {
+            seat = nextSeat;
+            name = parts[0] || '';
+          }
+        }
+
+        if (name) {
+          result.push({
+            id: generateId('stu'),
+            seat: seat || nextSeat,
+            name,
+            points: 0,
+          });
+          nextSeat = Math.max(nextSeat + 1, (seat || nextSeat) + 1);
+        }
+      }
+      return result;
+    }
+
+    async function confirmImportStudents() {
+      const cls = getCurrentClass();
+      if (!cls) return;
+      const rawText = document.getElementById('import-textarea').value.trim();
+      if (!rawText) {
+        showToast('請先貼上學生名單或選擇檔案', 'warning');
+        return;
+      }
+
+      const isReplace = document.getElementById('import-mode-replace').checked;
+      const startSeat = isReplace ? 1 : getNextSeatNumber(cls);
+      const parsed = parseImportLines(rawText, startSeat);
+
+      if (parsed.length === 0) {
+        showToast('無法辨識有效學生姓名，請確認每行一位', 'error');
+        return;
+      }
+
+      if (isReplace) {
+        cls.students = parsed;
+        cls.drawnStudentIds = [];
+        state.lastDrawnIds = [];
+      } else {
+        cls.students.push(...parsed);
+      }
+
+      document.getElementById('import-textarea').value = '';
+      document.getElementById('import-file-name').textContent = '';
+      closeModal('modal-import');
+      renderWorkspace();
+      await commitChange({ immediateCloud: true });
+      showToast(`已成功${isReplace ? '覆蓋並' : ''}匯入 ${parsed.length} 位學生！`, 'success');
+    }
+
+    function exportCurrentClassCsv() {
+      const cls = getCurrentClass();
+      if (!cls) return;
+      const drawnSet = new Set(cls.drawnStudentIds || []);
+      const rows = [['年級', '班級', '座號', '姓名', '目前點數', '領獎門檻', '本輪是否已抽過']];
+      const sorted = [...(cls.students || [])].sort((a, b) => (Number(a.seat) || 0) - (Number(b.seat) || 0));
+      sorted.forEach((s) => {
+        rows.push([
+          `${cls.grade}年級`,
+          cls.name,
+          s.seat,
+          s.name,
+          Number(s.points) || 0,
+          cls.rewardThreshold || 10,
+          drawnSet.has(s.id) ? '已抽過' : '未抽',
+        ]);
+      });
+
+      const csvContent = '\uFEFF' + rows.map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\r\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${cls.name}_學生點數名單.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showToast(`已匯出「${cls.name}」CSV 檔案`, 'success');
+    }
+
+    // ==================== 點數加減與達標領獎通知 ====================
+    function checkThresholdCrossing(cls, stu, prevPts, newPts) {
+      const threshold = Number(cls.rewardThreshold) || 10;
+      if (newPts <= prevPts || newPts < threshold) return;
+      // 跨過任何門檻倍數（例如 10、20、30）或從低於門檻首次達標時跳出通知
+      const prevLevel = Math.floor(Math.max(0, prevPts) / threshold);
+      const newLevel = Math.floor(Math.max(0, newPts) / threshold);
+      if (newLevel > prevLevel) {
+        queueRewardNotification(cls, stu);
+      }
+    }
+
+    async function adjustStudentPoints(stuId, delta) {
+      const cls = getCurrentClass();
+      if (!cls || !delta) return;
+      const stu = cls.students.find((s) => s.id === stuId);
+      if (!stu) return;
+
+      const prevPts = Number(stu.points) || 0;
+      const newPts = prevPts + Number(delta);
+      stu.points = newPts;
+
+      playPointSound(delta);
+      renderWorkspace();
+      await commitChange();
+
+      const sign = delta > 0 ? `+${delta}` : String(delta);
+      showToast(`${stu.name} ${sign} 點（目前 ${newPts} 點）`, delta > 0 ? 'success' : 'info');
+
+      checkThresholdCrossing(cls, stu, prevPts, newPts);
+    }
+
+    async function giveAllStudentsPlusOne() {
+      const cls = getCurrentClass();
+      if (!cls || !cls.students || cls.students.length === 0) {
+        showToast('目前班級沒有學生', 'warning');
+        return;
+      }
+      const ok = await openDialog({
+        title: `全班加分確認`,
+        message: `要幫「${cls.name}」全班 ${cls.students.length} 位同學全部 +1 點嗎？`,
+        confirmText: '🌟 全班 +1',
+      });
+      if (!ok) return;
+
+      const newlyReached = [];
+      const threshold = Number(cls.rewardThreshold) || 10;
+      cls.students.forEach((stu) => {
+        const prev = Number(stu.points) || 0;
+        stu.points = prev + 1;
+        if (Math.floor(stu.points / threshold) > Math.floor(Math.max(0, prev) / threshold)) {
+          newlyReached.push(stu);
+        }
+      });
+
+      playWinSound();
+      renderWorkspace();
+      await commitChange({ immediateCloud: true });
+      showToast(`🌟 已幫「${cls.name}」全班 +1 點！`, 'success');
+
+      newlyReached.forEach((stu) => queueRewardNotification(cls, stu));
+    }
+
+    function openCustomPointsModal(stuId) {
+      const cls = getCurrentClass();
+      if (!cls) return;
+      const stu = cls.students.find((s) => s.id === stuId);
+      if (!stu) return;
+
+      state.customPointsStudentId = stu.id;
+      document.getElementById('custom-points-student-name').textContent = `${stu.seat} 號 ${stu.name}`;
+      document.getElementById('custom-points-current').textContent = String(Number(stu.points) || 0);
+      const deltaInput = document.getElementById('custom-points-delta');
+      deltaInput.value = '';
+      openModal('modal-custom-points');
+      setTimeout(() => deltaInput.focus(), 50);
+    }
+
+    async function confirmCustomPoints() {
+      const delta = Number(document.getElementById('custom-points-delta').value);
+      if (!delta || Number.isNaN(delta)) {
+        showToast('請輸入非 0 的點數數值', 'warning');
+        return;
+      }
+      const stuId = state.customPointsStudentId;
+      closeModal('modal-custom-points');
+      if (stuId) {
+        await adjustStudentPoints(stuId, delta);
+      }
+    }
+
+    function queueRewardNotification(cls, stu) {
+      // 避免同一學生重複排隊
+      if (
+        (state.activeRewardItem && state.activeRewardItem.studentId === stu.id && state.activeRewardItem.classId === cls.id) ||
+        state.rewardQueue.some((item) => item.studentId === stu.id && item.classId === cls.id)
+      ) {
+        return;
+      }
+      state.rewardQueue.push({
+        classId: cls.id,
+        className: cls.name,
+        studentId: stu.id,
+        studentName: stu.name,
+        threshold: Number(cls.rewardThreshold) || 10,
+        prize: cls.rewardPrize || '榮譽小禮物',
+      });
+      if (!state.activeRewardItem) {
+        showNextRewardNotification();
+      }
+    }
+
+    function showNextRewardNotification() {
+      if (state.rewardQueue.length === 0) {
+        state.activeRewardItem = null;
+        return;
+      }
+      const item = state.rewardQueue.shift();
+      const cls = state.classes.find((c) => c.id === item.classId);
+      const stu = cls ? cls.students.find((s) => s.id === item.studentId) : null;
+      if (!cls || !stu) {
+        showNextRewardNotification();
+        return;
+      }
+
+      state.activeRewardItem = item;
+      document.getElementById('reward-notify-student').textContent = `${stu.seat} 號 ${stu.name}`;
+      document.getElementById('reward-notify-points').textContent = String(Number(stu.points) || 0);
+      document.getElementById('reward-notify-prize').textContent = item.prize;
+      document.getElementById('btn-reward-deduct-label').textContent = `立即領獎（扣除 ${item.threshold} 點）`;
+
+      openModal('modal-reward-notify');
+      playRewardFanfare();
+      launchConfetti();
+    }
+
+    async function handleRewardAction(mode) {
+      const item = state.activeRewardItem;
+      closeModal('modal-reward-notify');
+      state.activeRewardItem = null;
+
+      if (item && (mode === 'deduct' || mode === 'keep')) {
+        const cls = state.classes.find((c) => c.id === item.classId);
+        const stu = cls ? cls.students.find((s) => s.id === item.studentId) : null;
+        if (cls && stu) {
+          if (mode === 'deduct') {
+            stu.points = Math.max(0, (Number(stu.points) || 0) - item.threshold);
+          }
+          state.rewardHistory.unshift({
+            id: generateId('rew'),
+            timestamp: Date.now(),
+            classId: cls.id,
+            className: cls.name,
+            studentId: stu.id,
+            studentName: `${stu.seat}號 ${stu.name}`,
+            prize: item.prize,
+            threshold: item.threshold,
+            mode,
+          });
+          renderWorkspace();
+          await commitChange({ immediateCloud: true });
+          showToast(
+            mode === 'deduct'
+              ? `🎁 ${stu.name} 已領取「${item.prize}」並扣除 ${item.threshold} 點！`
+              : `✨ 已登記 ${stu.name} 領取「${item.prize}」（保留累計點數）`,
+            'success'
+          );
+        }
+      }
+
+      if (state.rewardQueue.length > 0) {
+        setTimeout(() => showNextRewardNotification(), 300);
+      }
+    }
+
+    // ==================== 領獎設定與紀錄視窗 ====================
+    function openRewardSettingsModal() {
+      const cls = getCurrentClass();
+      if (!cls) return;
+      document.getElementById('setting-threshold').value = String(Number(cls.rewardThreshold) || 10);
+      document.getElementById('setting-prize').value = cls.rewardPrize || '榮譽小禮物';
+      document.getElementById('setting-apply-all').checked = false;
+      openModal('modal-reward-settings');
+    }
+
+    async function saveRewardSettings() {
+      const cls = getCurrentClass();
+      if (!cls) return;
+      const threshold = Math.max(1, Number(document.getElementById('setting-threshold').value) || 10);
+      const prize = document.getElementById('setting-prize').value.trim() || '榮譽小禮物';
+      const applyAll = document.getElementById('setting-apply-all').checked;
+
+      if (applyAll) {
+        state.classes.forEach((c) => {
+          c.rewardThreshold = threshold;
+          c.rewardPrize = prize;
+        });
+      } else {
+        cls.rewardThreshold = threshold;
+        cls.rewardPrize = prize;
+      }
+
+      closeModal('modal-reward-settings');
+      renderWorkspace();
+      await commitChange({ immediateCloud: true });
+      showToast(
+        applyAll ? `已將領獎門檻（${threshold} 點｜${prize}）套用到全校班級` : `已更新「${cls.name}」領獎設定`,
+        'success'
+      );
+    }
+
+    function openRewardHistoryModal() {
+      const list = document.getElementById('reward-history-list');
+      if (state.rewardHistory.length === 0) {
+        list.innerHTML = `
+          <div class="text-center py-10 text-slate-400 space-y-2">
+            <div class="text-4xl">🏆</div>
+            <div class="font-bold text-sm">目前還沒有領獎紀錄</div>
+          </div>
+        `;
+      } else {
+        list.innerHTML = state.rewardHistory.map((r) => `
+          <div class="p-3.5 rounded-2xl bg-warm border border-amber-200/80 flex items-center justify-between gap-3">
+            <div class="space-y-0.5 min-w-0">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="px-2 py-0.5 rounded-lg bg-teal-100 text-teal-800 text-xs font-black">${escapeHtml(r.className || '班級')}</span>
+                <span class="font-black text-slate-800 text-sm">${escapeHtml(r.studentName)}</span>
+                <span class="text-xs font-bold text-orange-700">🎁 ${escapeHtml(r.prize || '榮譽小禮物')}</span>
+              </div>
+              <div class="text-[11px] font-medium text-slate-500">
+                ${escapeHtml(formatTime(r.timestamp))} ｜ ${r.mode === 'deduct' ? `扣除 ${r.threshold || 10} 點領獎` : `達 ${r.threshold || 10} 點登記（保留點數）`}
+              </div>
+            </div>
+          </div>
+        `).join('');
+      }
+      openModal('modal-reward-history');
+    }
+
+    async function clearRewardHistory() {
+      if (state.rewardHistory.length === 0) return;
+      const ok = await openDialog({
+        title: '清除全部領獎紀錄？',
+        message: '確定要清空所有雲端領獎紀錄嗎？此動作無法復原。',
+        confirmText: '確定清除',
+        danger: true,
+      });
+      if (!ok) return;
+      state.rewardHistory = [];
+      openRewardHistoryModal();
+      await commitChange({ immediateCloud: true });
+      showToast('已清除所有領獎紀錄', 'info');
+    }
+
+    // ==================== 抽籤核心邏輯 ====================
+    async function startLuckyDraw() {
+      if (state.isDrawing) return;
+      const cls = getCurrentClass();
+      if (!cls || !cls.students || cls.students.length === 0) {
+        showToast('請先新增學生名單再抽籤！', 'warning');
+        return;
+      }
+
+      const drawnSet = new Set(cls.drawnStudentIds || []);
+      let pool = state.noRepeat
+        ? cls.students.filter((s) => !drawnSet.has(s.id))
+        : [...cls.students];
+
+      if (pool.length === 0) {
+        showToast('本輪所有學生皆已抽過，請先按「🔄 重新洗牌」！', 'warning');
+        renderDrawStageStatus();
+        return;
+      }
+
+      const countToDraw = Math.min(state.drawCount, pool.length);
+      state.isDrawing = true;
+      const btnStart = document.getElementById('btn-start-draw');
+      btnStart.disabled = true;
+      btnStart.classList.add('opacity-70');
+
+      const stageContent = document.getElementById('draw-stage-content');
+      let ticks = 0;
+      const totalTicks = 18;
+
+      const interval = setInterval(async () => {
+        ticks++;
+        playTickSound();
+        const preview = pool[Math.floor(Math.random() * pool.length)];
+        stageContent.innerHTML = `
+          <div class="space-y-2 animate-pulse">
+            <div class="text-xs font-black text-amber-200 tracking-widest">🎲 抽籤輪播中...</div>
+            <div class="text-3xl sm:text-4xl font-black text-white drop-shadow">
+              ${escapeHtml(preview.seat)} 號 ${escapeHtml(preview.name)}
+            </div>
+          </div>
+        `;
+
+        if (ticks >= totalTicks) {
+          clearInterval(interval);
+          // Fisher-Yates 洗牌選出最終中獎者
+          const shuffled = [...pool];
+          for (let i = shuffled.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+          }
+          const winners = shuffled.slice(0, countToDraw);
+          state.lastDrawnIds = winners.map((w) => w.id);
+
+          if (state.noRepeat) {
+            cls.drawnStudentIds = cls.drawnStudentIds || [];
+            winners.forEach((w) => {
+              if (!cls.drawnStudentIds.includes(w.id)) {
+                cls.drawnStudentIds.push(w.id);
+              }
+            });
+          }
+
+          state.isDrawing = false;
+          btnStart.disabled = false;
+          btnStart.classList.remove('opacity-70');
+
+          playWinSound();
+          renderWorkspace();
+          await commitChange();
+        }
+      }, 75);
+    }
+
+    async function resetDrawRound() {
+      const cls = getCurrentClass();
+      if (!cls) return;
+      cls.drawnStudentIds = [];
+      state.lastDrawnIds = [];
+      renderWorkspace();
+      await commitChange();
+      showToast(`🔄 「${cls.name}」已重新洗牌，全員回到抽籤池！`, 'success');
+    }
+
+    // ==================== Modal 通用開關 ====================
+    function openModal(id) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.classList.remove('hidden');
+      el.classList.add('flex');
+    }
+
+    function closeModal(id) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.classList.add('hidden');
+      el.classList.remove('flex');
+    }
+
+    // ==================== 登入與鎖定系統 ====================
+    function showApp() {
+      state.isAuthenticated = true;
+      document.getElementById('login-screen').classList.add('hidden');
+      const app = document.getElementById('app-container');
+      app.classList.remove('hidden');
+      app.classList.add('flex');
+      renderAll();
+      startAutoPoll();
+      pullFromGoogleSheets({ silent: true, forceOverwrite: false });
+    }
+
+    function lockSystem() {
+      state.isAuthenticated = false;
+      if (autoPollTimer) {
+        clearInterval(autoPollTimer);
+        autoPollTimer = null;
+      }
+      try {
+        localStorage.removeItem(LS_AUTH_KEY);
+        sessionStorage.removeItem(LS_AUTH_KEY);
+      } catch {
+        // 忽略
+      }
+      document.getElementById('app-container').classList.add('hidden');
+      document.getElementById('app-container').classList.remove('flex');
+      document.getElementById('login-screen').classList.remove('hidden');
+      const pwdInput = document.getElementById('login-password');
+      pwdInput.value = '';
+      document.getElementById('login-error').classList.add('hidden');
+      setTimeout(() => pwdInput.focus(), 60);
+    }
+
+    // ==================== 綁定所有 UI 事件 ====================
+    function bindEvents() {
+      // 登入表單
+      const loginForm = document.getElementById('login-form');
+      const pwdInput = document.getElementById('login-password');
+      const loginError = document.getElementById('login-error');
+      const loginCard = document.getElementById('login-card');
+
+      loginForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const entered = pwdInput.value.trim();
+        if (entered === APP_PASSWORD) {
+          loginError.classList.add('hidden');
+          const remember = document.getElementById('login-remember').checked;
+          try {
+            if (remember) {
+              localStorage.setItem(LS_AUTH_KEY, '1');
+            } else {
+              sessionStorage.setItem(LS_AUTH_KEY, '1');
+            }
+          } catch {
+            // 忽略
+          }
+          showApp();
+        } else {
+          loginError.classList.remove('hidden');
+          loginCard.classList.remove('animate-shake');
+          void loginCard.offsetWidth;
+          loginCard.classList.add('animate-shake');
+          pwdInput.select();
+        }
+      });
+
+      document.getElementById('btn-toggle-password').addEventListener('click', () => {
+        const isHidden = pwdInput.type === 'password';
+        pwdInput.type = isHidden ? 'text' : 'password';
+      });
+
+      // 頂部導覽
+      document.getElementById('header-brand').addEventListener('click', (e) => {
+        if (e.target.closest('#sync-status-badge')) return;
+        backToHome();
+      });
+      document.getElementById('btn-back-home').addEventListener('click', backToHome);
+      document.getElementById('btn-lock-system').addEventListener('click', lockSystem);
+      document.getElementById('btn-open-reward-settings').addEventListener('click', openRewardSettingsModal);
+      document.getElementById('btn-open-reward-history').addEventListener('click', openRewardHistoryModal);
+
+      const openSheetsModal = () => {
+        document.getElementById('input-gas-url').value = gasUrl;
+        updateSheetsModalStatusUI();
+        openModal('modal-sheets-sync');
+      };
+      document.getElementById('sync-status-badge').addEventListener('click', (e) => {
+        e.stopPropagation();
+        openSheetsModal();
+      });
+      document.getElementById('btn-open-sheets-modal').addEventListener('click', openSheetsModal);
+      document.getElementById('btn-banner-bind-sheets').addEventListener('click', openSheetsModal);
+
+      // 班級管理
+      document.getElementById('btn-add-class').addEventListener('click', () => createNewClass());
+      document.getElementById('btn-rename-class').addEventListener('click', renameCurrentClass);
+      document.getElementById('btn-delete-class').addEventListener('click', deleteCurrentClass);
+      document.getElementById('btn-quick-create-default-class').addEventListener('click', () => {
+        const meta = GRADE_META.find((g) => g.grade === state.currentGrade) || GRADE_META[0];
+        createNewClass(`${meta.short}甲`);
+      });
+      document.getElementById('btn-empty-create-custom-class').addEventListener('click', () => createNewClass());
+
+      // 抽籤控制
+      document.getElementById('toggle-no-repeat').addEventListener('change', (e) => {
+        state.noRepeat = e.target.checked;
+        renderDrawStageStatus();
+      });
+
+      document.getElementById('btn-toggle-sound').addEventListener('click', () => {
+        state.soundEnabled = !state.soundEnabled;
+        document.getElementById('sound-icon').textContent = state.soundEnabled ? '🔊' : '🔇';
+        document.getElementById('sound-label').textContent = state.soundEnabled ? '音效開啟' : '靜音模式';
+      });
+
+      document.querySelectorAll('.draw-count-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.drawCount = Number(btn.getAttribute('data-draw-count')) || 1;
+          document.querySelectorAll('.draw-count-btn').forEach((b) => {
+            const active = Number(b.getAttribute('data-draw-count')) === state.drawCount;
+            b.className = active
+              ? 'draw-count-btn px-3 py-1 rounded-lg text-sm font-black bg-amber-400 text-amber-950 shadow-sm transition'
+              : 'draw-count-btn px-3 py-1 rounded-lg text-sm font-bold text-white hover:bg-white/15 transition';
+          });
+        });
+      });
+
+      document.getElementById('btn-start-draw').addEventListener('click', startLuckyDraw);
+      document.getElementById('btn-reset-round').addEventListener('click', resetDrawRound);
+
+      // 名冊快速操作
+      document.getElementById('btn-toggle-quick-add').addEventListener('click', () => {
+        if (state.quickAddOpen) {
+          state.quickAddOpen = false;
+          renderWorkspace();
+        } else {
+          openQuickAddBar();
+        }
+      });
+      document.getElementById('btn-quick-add-close').addEventListener('click', () => {
+        state.quickAddOpen = false;
+        renderWorkspace();
+      });
+      document.getElementById('btn-quick-add-submit').addEventListener('click', submitQuickAddStudent);
+      document.getElementById('quick-add-name').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          submitQuickAddStudent();
+        }
+      });
+
+      document.getElementById('btn-toggle-delete-mode').addEventListener('click', () => {
+        state.deleteMode = !state.deleteMode;
+        if (state.deleteMode) state.quickAddOpen = false;
+        renderWorkspace();
+      });
+      document.getElementById('btn-exit-delete-mode').addEventListener('click', () => {
+        state.deleteMode = false;
+        renderWorkspace();
+      });
+      document.getElementById('btn-remove-last-student').addEventListener('click', removeLastStudent);
+
+      document.getElementById('btn-open-import').addEventListener('click', () => openModal('modal-import'));
+      document.getElementById('btn-empty-add-student').addEventListener('click', openQuickAddBar);
+      document.getElementById('btn-empty-import-students').addEventListener('click', () => openModal('modal-import'));
+      document.getElementById('btn-all-plus-one').addEventListener('click', giveAllStudentsPlusOne);
+      document.getElementById('btn-toggle-sort').addEventListener('click', () => {
+        state.sortMode = state.sortMode === 'seat' ? 'points' : 'seat';
+        renderWorkspace();
+      });
+      document.getElementById('btn-export-csv').addEventListener('click', exportCurrentClassCsv);
+
+      // 匯入檔案與確認
+      document.getElementById('import-file').addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        document.getElementById('import-file-name').textContent = file.name;
+        const reader = new FileReader();
+        reader.onload = () => {
+          document.getElementById('import-textarea').value = String(reader.result || '');
+        };
+        reader.readAsText(file, 'UTF-8');
+      });
+      document.getElementById('btn-confirm-import').addEventListener('click', confirmImportStudents);
+
+      // 編輯學生
+      document.getElementById('btn-confirm-edit-student').addEventListener('click', confirmEditStudent);
+
+      // 自訂點數
+      document.querySelectorAll('.custom-preset-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.getElementById('custom-points-delta').value = btn.getAttribute('data-preset');
+        });
+      });
+      document.getElementById('btn-confirm-custom-points').addEventListener('click', confirmCustomPoints);
+      document.getElementById('custom-points-delta').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          confirmCustomPoints();
+        }
+      });
+
+      // 領獎設定與領獎通知
+      document.getElementById('btn-save-reward-settings').addEventListener('click', saveRewardSettings);
+      document.getElementById('btn-reward-deduct').addEventListener('click', () => handleRewardAction('deduct'));
+      document.getElementById('btn-reward-keep').addEventListener('click', () => handleRewardAction('keep'));
+      document.getElementById('btn-reward-later').addEventListener('click', () => handleRewardAction('later'));
+      document.getElementById('btn-clear-reward-history').addEventListener('click', clearRewardHistory);
+
+      // Google 試算表同步視窗按鈕
+      document.getElementById('btn-save-gas-url').addEventListener('click', async () => {
+        const raw = document.getElementById('input-gas-url').value.trim();
+        if (!raw || !/^https:\/\/script\.google\.com\//i.test(raw)) {
+          showToast('請貼上正確的 Google Apps Script 網址（https://script.google.com/.../exec）', 'warning');
+          return;
+        }
+        gasUrl = raw;
+        await storageSet('gas_url', LS_GAS_URL_KEY, gasUrl);
+        showToast('正在連線並同步您的 Google 試算表...', 'info');
+        await pullFromGoogleSheets({ silent: false, forceOverwrite: false });
+      });
+
+      document.getElementById('btn-sync-pull-now').addEventListener('click', async () => {
+        if (!gasUrl) {
+          showToast('請先輸入並儲存 Google Apps Script 網址', 'warning');
+          return;
+        }
+        const ok = await pullFromGoogleSheets({ silent: false, forceOverwrite: true });
+        if (ok) showToast('🔄 已從 Google 試算表同步最新資料！', 'success');
+      });
+
+      document.getElementById('btn-sync-push-now').addEventListener('click', async () => {
+        if (!gasUrl) {
+          showToast('請先輸入並儲存 Google Apps Script 網址', 'warning');
+          return;
+        }
+        state.updatedAt = Date.now();
+        await saveLocalSnapshot();
+        await pushToGoogleSheetsNow({ silent: false });
+      });
+
+      document.getElementById('btn-clear-gas-url').addEventListener('click', async () => {
+        gasUrl = DEFAULT_GAS_URL.trim();
+        await storageDelete('gas_url', LS_GAS_URL_KEY);
+        document.getElementById('input-gas-url').value = gasUrl;
+        if (gasUrl) {
+          showToast('已恢復為內建的專屬 Google 試算表網址，正在重新同步...', 'info');
+          await pullFromGoogleSheets({ silent: false, forceOverwrite: false });
+        } else {
+          setSyncStatus('unbound', `💾 本機保存（${state.classes.length} 班）｜點此連結試算表`);
+          showToast('已解除試算表綁定', 'info');
+        }
+      });
+
+      // 離線 JSON 備份與還原
+      document.getElementById('btn-backup-json').addEventListener('click', () => {
+        const backup = {
+          version: 2,
+          exportedAt: new Date().toISOString(),
+          updatedAt: state.updatedAt || Date.now(),
+          classes: state.classes,
+          rewardHistory: state.rewardHistory,
+        };
+        const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `國小抽籤點數備份_${new Date().toISOString().slice(0, 10)}.json`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        showToast('📤 已下載完整 JSON 備份檔', 'success');
+      });
+
+      document.getElementById('input-restore-json').addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = async () => {
+          try {
+            const data = JSON.parse(String(reader.result || '{}'));
+            if (!Array.isArray(data.classes)) {
+              throw new Error('格式不符');
+            }
+            const ok = await openDialog({
+              title: '還原備份資料？',
+              message: `確定要用備份檔（共 ${data.classes.length} 個班級）覆蓋目前資料並同步至 Google 試算表嗎？`,
+              confirmText: '確定還原',
+              danger: true,
+            });
+            if (!ok) return;
+            state.classes = data.classes;
+            state.rewardHistory = Array.isArray(data.rewardHistory) ? data.rewardHistory : [];
+            state.currentClassId = null;
+            state.lastDrawnIds = [];
+            ensureValidCurrentClass();
+            renderAll();
+            await commitChange({ immediateCloud: true });
+            closeModal('modal-sheets-sync');
+            showToast('📥 備份還原完成並已同步至雲端！', 'success');
+          } catch {
+            showToast('備份檔格式無效，請確認是否為本系統匯出的 .json 檔案', 'error');
+          } finally {
+            e.target.value = '';
+          }
+        };
+        reader.readAsText(file, 'UTF-8');
+      });
+
+      // 通用 Modal 關閉按鈕與點擊背景關閉
+      document.querySelectorAll('.modal-close').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const modal = btn.closest('.fixed');
+          if (modal && modal.id) closeModal(modal.id);
+        });
+      });
+
+      ['modal-import', 'modal-edit-student', 'modal-custom-points', 'modal-reward-settings', 'modal-reward-history', 'modal-sheets-sync'].forEach((id) => {
+        const modal = document.getElementById(id);
+        if (!modal) return;
+        modal.addEventListener('click', (e) => {
+          if (e.target === modal) closeModal(id);
+        });
+      });
+    }
+
+    // ==================== 啟動初始化 ====================
+    async function bootstrap() {
+      bindEvents();
+
+      // 1. 讀取自訂或內建的 Google Apps Script 網址
+      const savedUrl = await storageGet('gas_url', LS_GAS_URL_KEY);
+      if (typeof savedUrl === 'string' && savedUrl.trim()) {
+        gasUrl = savedUrl.trim();
+      } else {
+        gasUrl = DEFAULT_GAS_URL.trim();
+      }
+
+      // 2. 先載入本機快取快照，避免任何延遲或重整空白
+      await loadLocalSnapshot();
+
+      // 3. 檢查登入狀態
+      let alreadyAuthed = false;
+      try {
+        alreadyAuthed = localStorage.getItem(LS_AUTH_KEY) === '1' || sessionStorage.getItem(LS_AUTH_KEY) === '1';
+      } catch {
+        alreadyAuthed = false;
+      }
+
+      if (alreadyAuthed) {
+        showApp();
+      } else {
+        const pwdInput = document.getElementById('login-password');
+        if (pwdInput) setTimeout(() => pwdInput.focus(), 80);
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', bootstrap);
+  </script>
+</body>
+</html>
